@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="tr"><head><meta charset="utf-8"><title>Sistem Mimarisi</title>
+<style>
+  body{margin:0;background:#fff;font-family:"Segoe UI",Calibri,Arial,sans-serif}
+  svg text{font-family:"Segoe UI",Calibri,Arial,sans-serif}
+</style></head><body>
+<svg id="sema" xmlns="http://www.w3.org/2000/svg" width="1400" height="860" viewBox="0 0 1400 860">
+  <defs>
+    <marker id="ok" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#475569"/>
+    </marker>
+  </defs>
+  <rect width="1400" height="860" fill="#ffffff"/>
+  <text x="700" y="40" text-anchor="middle" font-size="26" font-weight="700" fill="#0f172a">Sistem Mimarisi – Katmanlı Yapı ve Veri Akışı</text>
+
+  <!-- Katman etiketleri -->
+  <g font-size="15" font-weight="700" fill="#64748b">
+    <text x="30" y="110">1. SUNUM</text>
+    <text x="30" y="270">2. UYGULAMA</text>
+    <text x="30" y="440">3. RAPORLAMA</text>
+    <text x="30" y="610">4. VERİ (3NF)</text>
+    <text x="30" y="775">5. KAYNAK</text>
+  </g>
+
+  <!-- 1. Sunum -->
+  <rect x="180" y="70" width="820" height="110" rx="14" fill="#eef2ff" stroke="#4f46e5" stroke-width="2"/>
+  <text x="590" y="102" text-anchor="middle" font-size="20" font-weight="700" fill="#312e81">React.js Dashboard (Vite) – GitHub Pages</text>
+  <g font-size="15" fill="#1e1b4b">
+    <rect x="200" y="118" width="250" height="46" rx="8" fill="#fff" stroke="#a5b4fc"/><text x="325" y="146" text-anchor="middle">Ekran 1 · Genel Bakış + Drill-down</text>
+    <rect x="465" y="118" width="250" height="46" rx="8" fill="#fff" stroke="#a5b4fc"/><text x="590" y="146" text-anchor="middle">Ekran 2 · Veri Aktarımı (Yönetici)</text>
+    <rect x="730" y="118" width="250" height="46" rx="8" fill="#fff" stroke="#a5b4fc"/><text x="855" y="146" text-anchor="middle">Ekran 3 · Performans Kıyaslama</text>
+  </g>
+  <!-- Dış: Google OAuth -->
+  <rect x="1060" y="70" width="300" height="110" rx="14" fill="#fff7ed" stroke="#ea580c" stroke-width="2"/>
+  <text x="1210" y="108" text-anchor="middle" font-size="18" font-weight="700" fill="#9a3412">Google OAuth 2.0</text>
+  <text x="1210" y="134" text-anchor="middle" font-size="14" fill="#7c2d12">Kurumsal giriş · ID Token</text>
+  <text x="1210" y="156" text-anchor="middle" font-size="14" fill="#7c2d12">FR-001..007, FR-088</text>
+
+  <!-- 2. Uygulama -->
+  <rect x="180" y="230" width="820" height="100" rx="14" fill="#f0fdf4" stroke="#16a34a" stroke-width="2"/>
+  <text x="590" y="264" text-anchor="middle" font-size="20" font-weight="700" fill="#14532d">REST API (Node.js / FastAPI)</text>
+  <text x="590" y="292" text-anchor="middle" font-size="15" fill="#166534">GET /api/overview · /api/kampanya/:id/gruplar · /api/aktarim · /api/benchmark · POST /api/csv</text>
+  <text x="590" y="315" text-anchor="middle" font-size="14" fill="#166534">Token doğrulama + rol kontrolü · Excel/JSON dışa aktarım · CSV içe aktarım (FR-089..091)</text>
+  <!-- Dış: SMTP -->
+  <rect x="1060" y="230" width="300" height="100" rx="14" fill="#fff7ed" stroke="#ea580c" stroke-width="2"/>
+  <text x="1210" y="266" text-anchor="middle" font-size="18" font-weight="700" fill="#9a3412">SMTP E-posta Servisi</text>
+  <text x="1210" y="292" text-anchor="middle" font-size="14" fill="#7c2d12">Bütçe aşımı uyarısı</text>
+  <text x="1210" y="314" text-anchor="middle" font-size="14" fill="#7c2d12">FR-066, FR-086, FR-087</text>
+
+  <!-- 3. Raporlama -->
+  <rect x="180" y="390" width="820" height="100" rx="14" fill="#f0f9ff" stroke="#0284c7" stroke-width="2"/>
+  <text x="590" y="422" text-anchor="middle" font-size="20" font-weight="700" fill="#0c4a6e">Raporlama Görünümleri (FR-051: arayüz yalnızca bunları okur)</text>
+  <g font-size="15" fill="#075985">
+    <rect x="200" y="436" width="250" height="40" rx="8" fill="#fff" stroke="#7dd3fc"/><text x="325" y="461" text-anchor="middle">v_kampanya_ozet</text>
+    <rect x="465" y="436" width="250" height="40" rx="8" fill="#fff" stroke="#7dd3fc"/><text x="590" y="461" text-anchor="middle">mv_marka_platform_aylik</text>
+    <rect x="730" y="436" width="250" height="40" rx="8" fill="#fff" stroke="#7dd3fc"/><text x="855" y="461" text-anchor="middle">v_aktarim_raporu</text>
+  </g>
+
+  <!-- 4. Veri -->
+  <rect x="180" y="550" width="1180" height="120" rx="14" fill="#f8fafc" stroke="#334155" stroke-width="2"/>
+  <text x="770" y="580" text-anchor="middle" font-size="20" font-weight="700" fill="#0f172a">PostgreSQL – 18 Tablolu 3NF Şema (RANGE Partition · B-Tree / BRIN · PK/FK/UNIQUE/CHECK)</text>
+  <g font-size="14" fill="#1e293b">
+    <rect x="200" y="596" width="370" height="58" rx="8" fill="#fff" stroke="#94a3b8"/>
+    <text x="385" y="619" text-anchor="middle" font-weight="700">Modül 1 · Reklam Hiyerarşisi (11)</text>
+    <text x="385" y="640" text-anchor="middle">MARKA → HESAP → KAMPANYA → GRUP, metrikler</text>
+    <rect x="585" y="596" width="370" height="58" rx="8" fill="#fff" stroke="#94a3b8"/>
+    <text x="770" y="619" text-anchor="middle" font-weight="700">Modül 2 · Kullanıcı ve Denetim (3)</text>
+    <text x="770" y="640" text-anchor="middle">KULLANICI, DEGISIKLIK_GECMISI, LOG</text>
+    <rect x="970" y="596" width="370" height="58" rx="8" fill="#fff" stroke="#94a3b8"/>
+    <text x="1155" y="619" text-anchor="middle" font-weight="700">Modül 3 · ETL ve Ölçüm (4)</text>
+    <text x="1155" y="640" text-anchor="middle">AKTARIM_*, HATALI_VERI_KONTROL, SORGU_OLCUMU</text>
+  </g>
+
+  <!-- 5. Kaynak -->
+  <rect x="180" y="730" width="380" height="100" rx="14" fill="#fef2f2" stroke="#dc2626" stroke-width="2"/>
+  <text x="370" y="764" text-anchor="middle" font-size="18" font-weight="700" fill="#7f1d1d">Eski Yapı (legacy_* tabloları)</text>
+  <text x="370" y="790" text-anchor="middle" font-size="14" fill="#991b1b">Denormalize, FK'siz (MySQL simülasyonu)</text>
+  <text x="370" y="812" text-anchor="middle" font-size="14" fill="#991b1b">veri_uretici.py · 4 tip hata enjeksiyonu</text>
+
+  <rect x="660" y="730" width="380" height="100" rx="14" fill="#fefce8" stroke="#ca8a04" stroke-width="2"/>
+  <text x="850" y="764" text-anchor="middle" font-size="18" font-weight="700" fill="#713f12">PL/pgSQL Saklı Yordamlar</text>
+  <text x="850" y="790" text-anchor="middle" font-size="14" fill="#854d0e">EXCEPTION ile satır bazlı hata izolasyonu</text>
+  <text x="850" y="812" text-anchor="middle" font-size="14" fill="#854d0e">Tetikleyiciler: denetim, bütçe aşımı</text>
+
+  <rect x="1120" y="730" width="240" height="100" rx="14" fill="#fff7ed" stroke="#ea580c" stroke-width="2"/>
+  <text x="1240" y="770" text-anchor="middle" font-size="18" font-weight="700" fill="#9a3412">CSV Dosyası</text>
+  <text x="1240" y="796" text-anchor="middle" font-size="14" fill="#7c2d12">Harici platform metrikleri</text>
+
+  <!-- Oklar -->
+  <g stroke="#475569" stroke-width="2.5" fill="none" marker-end="url(#ok)">
+    <path d="M590 180 L590 228"/>                 <!-- UI -> API -->
+    <path d="M1060 125 L1002 125"/>               <!-- OAuth -> UI -->
+    <path d="M590 330 L590 388"/>                 <!-- API -> views -->
+    <path d="M590 490 L590 548"/>                 <!-- views -> tables (okur) -->
+    <path d="M560 780 L658 780"/>                 <!-- legacy -> SP -->
+    <path d="M850 730 L850 672"/>                 <!-- SP -> tables -->
+    <path d="M1240 730 L1240 672"/>               <!-- CSV -> tables (doğrulama) -->
+    <path d="M1210 550 L1210 332"/>               <!-- BILDIRIM_KUYRUGU -> SMTP -->
+  </g>
+  <g font-size="13" fill="#334155" font-style="italic">
+    <text x="600" y="210">HTTPS / JSON</text>
+    <text x="600" y="365">SELECT (yalnız görünümler)</text>
+    <text x="1012" y="115">giriş</text>
+    <text x="572" y="770">INSERT</text>
+    <text x="860" y="706">aktarım + AKTARIM_HATASI</text>
+    <text x="1250" y="706">doğrulama süzgeci</text>
+    <text x="1220" y="450">BILDIRIM_KUYRUGU</text>
+  </g>
+</svg>
+</body></html>

@@ -56,3 +56,17 @@ Veri üretici çalıştığında `seed = 202610` ile aşağıdaki hataları bile
 2. **Tip 2 (`FR-038` - `TIP2_TIKLAMA_ASIMI`):** `legacy_kampanya_gunluk` (250 satır) ve `legacy_reklam_grubu_gunluk` (250 satır) tablolarında `tiklama > gosterim` olan satırlar.
 3. **Tip 3 (`FR-039` - `TIP3_TANIMSIZ_KAMPANYA`):** `legacy_kampanya_gunluk` (200 satır) ve `legacy_skor_gunluk` (100 satır) tablolarında `legacy_kampanya_bilgi` tablosunda karşılığı olmayan (`GHOST_CMP_0001` .. `GHOST_CMP_0200`) yetim kayıtlar.
 4. **Tip 4 (`FR-040` - `TIP4_CSV_TEKRAR_KAYIT`):** `ornek_csv_yukleme_hatali.csv` içerisinde aynı `(kampanya_kodu, veri_tarihi)` anahtarına sahip 150 adet tekrar eden (duplicate) kayıt + 50 adet Tip 1/Tip 2 hatalı kayıt.
+
+---
+
+## 🖥️ Dashboard Arayüz Prototipi (`dashboard/`)
+
+Rapor Bölüm 8'deki 3 ekranın (Genel Bakış, Veri Aktarımı/ETL, Performans Kıyaslama) React + Vite prototipi.
+`main` dalına her push'ta GitHub Actions ile derlenip GitHub Pages'te yayınlanır (`.github/workflows/pages.yml`).
+Rapor için ekran görüntüleri: `ekran_goruntuleri/`. Ayrıntılar: [`dashboard/README.md`](dashboard/README.md)
+
+```powershell
+cd dashboard
+npm install
+npm run dev   # http://localhost:5173
+```

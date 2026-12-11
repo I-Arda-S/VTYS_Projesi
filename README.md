@@ -5,46 +5,102 @@
 
 ---
 
-## 📂 Veritabanı Şeması ve Sentetik Veri Üretici Dosyaları
+## 📂 Proje Dizin Yapısı
 
-Bu dizinde projenin veri mimarisi, eski/yeni şema tanımları ve parametrik sentetik veri + hata enjeksiyon motoru yer almaktadır:
-
-1. **`schema.sql`**: Rapor v2.0 Bölüm 6.1 ve ER diyagramları (`ER_Diyagramlari/`) ile birebir uyumlu:
-   - **18 Yeni 3NF Tablo** (`MARKA`, `PLATFORM`, `REKLAM_HESABI`, `KAMPANYA`, `REKLAM_GRUBU`, `REKLAM`, `KAMPANYA_GUNLUK_METRIK`, `REKLAM_GRUBU_GUNLUK_METRIK`, `KAMPANYA_GUNLUK_SKOR`, `SKOR_CEKIRDEK_KODU`, `BILDIRIM_KUYRUGU`, `KULLANICI`, `DEGISIKLIK_GECMISI`, `ICE_DISA_AKTARIM_LOG`, `AKTARIM_CALISTIRMA`, `AKTARIM_HATASI`, `HATALI_VERI_KONTROL`, `SORGU_OLCUMU`)
-   - **4 Legacy (Eski Yapı Simülasyon) Tablosu** (`legacy_kampanya_bilgi`, `legacy_kampanya_gunluk`, `legacy_reklam_grubu_gunluk`, `legacy_skor_gunluk`)
-   - **3 Raporlama Görünümü** (`v_kampanya_ozet`, `mv_marka_platform_aylik`, `v_aktarim_raporu`)
-2. **`veri_uretici.py`**: `FR-031` – `FR-042` gereksinimlerini karşılayan parametrik sentetik veri ve 4 hata türü enjeksiyon betiği (Ek harici Python kütüphanesi gerektirmez).
-3. **`ornek_csv_yukleme_hatali.csv`**: `FR-040` ve `FR-091` kapsamında harici CSV içe aktarma testi için üretilen (1.000 geçerli + 150 mükerrer/duplicate + 50 negatif/tıklama aşımı hatalı) örnek dosya.
+```text
+├── schema.sql                                   # 18 yeni 3NF tablo, 4 legacy_* tablo, 3 görünüm
+├── veri_uretici.py                              # Parametrik sentetik veri + 4 tip hata enjeksiyonu (FR-031..042)
+├── ornek_csv_yukleme_hatali.csv                 # Harici CSV içe aktarma test dosyası (FR-040, FR-091)
+├── 01_partitioning/
+│   └── partitioning_monthly.sql                 # Aylık RANGE bölümleme (50'şer partition)
+├── 02_indexes/
+│   ├── indexes.sql                              # B-Tree, BRIN ve partial indeksler
+│   ├── optional_trigram_index.sql               # pg_trgm metin arama GIN indeksi
+│   └── refresh_materialized_view.sql            # mv_marka_platform_aylik yenileme
+├── 03_queries/
+│   └── analytics_queries.sql                    # Yeni 3NF şema için 7 analitik sorgu (FR-069..074)
+├── 05_legacy_queries/
+│   └── legacy_analytics_queries.sql             # Eski (legacy_*) şema için 5 eşdeğer kıyaslama sorgusu
+├── 04_docs/
+│   ├── verify_setup.sql                         # Partition, indeks ve benchmark kurulum doğrulaması
+│   ├── BENCHMARK_GUIDE.md                       # EXPLAIN (ANALYZE, BUFFERS) ölçüm prosedürü
+│   ├── BENCHMARK_RESULTS_STANDART.md            # 11.15M metrik satırında gerçek ölçüm sonuçları ve planlar
+│   └── WORK_SCOPE.md                            # Fiziksel tasarım ve sorgu kapsam özeti
+├── dashboard/                                   # React + Vite Dashboard arayüz prototipi (Rapor Bölüm 8)
+└── ekran_goruntuleri/                           # Rapor ve sunum için arayüz ekran görüntüleri
+```
 
 ---
 
-## 🚀 Hızlı Kurulum Adımları
+## 🚀 Adım Adım Kurulum ve Çalıştırma Sırası
 
-### 1. Veritabanını Oluşturma ve Şemayı Yükleme
+> **Önemli:** `01_partitioning/partitioning_monthly.sql` betiği, metrik tablolarını aylık bölümlenmiş (RANGE partitioned) yapıya çevirmek için **veri yüklenmeden önce** (tablolar boşken) çalıştırılmalıdır.
+
+### 1. Veritabanı, Şema, Bölümleme ve İndeks Kurulumu
 PostgreSQL kurulu bilgisayarda (varsayılan kullanıcı: `postgres`, veritabanı: `vtys_proje`):
 
 ```powershell
+$psql = "C:\Program Files\PostgreSQL\18\bin\psql.exe"
+
 # 1. Veritabanını oluştur
 & "C:\Program Files\PostgreSQL\18\bin\createdb.exe" -U postgres vtys_proje
 
-# 2. Tabloları ve görünümleri yükle
-& "C:\Program Files\PostgreSQL\18\bin\psql.exe" -U postgres -d vtys_proje -f schema.sql
+# 2. Ana şemayı yükle (18 yeni 3NF + 4 legacy_* tablo + 3 görünüm)
+& $psql -U postgres -d vtys_proje -v ON_ERROR_STOP=1 -f schema.sql
+
+# 3. Veri yüklemeden ÖNCE aylık RANGE bölümlemeyi kur
+& $psql -U postgres -d vtys_proje -v ON_ERROR_STOP=1 -f 01_partitioning\partitioning_monthly.sql
+
+# 4. B-Tree, BRIN ve (opsiyonel) pg_trgm indekslerini kur
+& $psql -U postgres -d vtys_proje -v ON_ERROR_STOP=1 -f 02_indexes\indexes.sql
+& $psql -U postgres -d vtys_proje -v ON_ERROR_STOP=1 -f 02_indexes\optional_trigram_index.sql
 ```
 *(Not: PostgreSQL 16 kullanıyorsanız yol içindeki `18` yerine `16` yazınız.)*
 
 ---
 
-### 2. Sentetik Veri ve Hata Enjeksiyonu Çalıştırma Modları
+### 2. Sentetik Veri ve Hata Enjeksiyonu (`veri_uretici.py`)
 
-`veri_uretici.py` betiği ihtiyaca göre farklı ölçek ve senaryolarda çalıştırılabilir:
+Harici Python paketi gerektirmez. İhtiyaca göre farklı ölçeklerde çalıştırılabilir:
 
 | Komut | Açıklama | Üretilen Metrik Satırı | Yaklaşık Süre / Disk Boyutu |
 | :--- | :--- | :--- | :--- |
-| `python veri_uretici.py --mod hizli` | **Hızlı Test Modu:** Hem `legacy_*` hem yeni 3NF tabloları doldurur (Dashboard & Sorgu geliştirme için) | ~1.080.000 metrik satırı (~2.8M toplam satır) | ~1.5 dk / ~580 MB |
-| `python veri_uretici.py --mod standart` | **Standart Rapor Modu (Varsayılan):** `FR-042` (>10M metrik satırı) hedefini karşılar | **11.150.000 metrik satırı** | ~5-6 dk / ~2.5 GB |
-| `python veri_uretici.py --mod tam` | **Tam Kapasite Modu:** Rapor Bölüm 6.6 üst sınırını (730 gün × tüm gruplar) üretir | **21.900.000 metrik satırı** | ~10-12 dk / ~4.5 GB |
-| `python veri_uretici.py --mod hizli --sadece-legacy` | **Saklı Yordam (ETL) Test Modu:** Sadece `legacy_*` ve `HATALI_VERI_KONTROL` tablolarını doldurur; yeni 3NF tabloları Efe'nin `sp_*` prosedürleriyle aktarılmak üzere **boş (0 satır)** bırakır | Legacy tablolarda ~1.080.000 metrik + 1.300 hatalı satır | ~1.5 dk / ~280 MB |
-| `python veri_uretici.py --temizle` | **Disk Alanı Temizleme Modu:** Tüm tablolardaki satırları siler (`TRUNCATE`) ve diskte kaplanan alanı anında sıfırlar | 0 satır | ~1 sn / ~8 MB |
+| `python veri_uretici.py --mod hizli` | **Hızlı Test Modu:** Hem `legacy_*` hem yeni 3NF tabloları doldurur (geliştirme ve hızlı test için) | ~1.080.000 metrik (~2.8M toplam) | ~1.5 dk / ~590 MB |
+| `python veri_uretici.py --mod standart` | **Standart Rapor Modu (Varsayılan):** `FR-042` (>10M metrik satırı) hedefini karşılar | **11.150.000 metrik** (~37M toplam) | ~15–20 dk / ~7.3 GB |
+| `python veri_uretici.py --mod tam` | **Tam Kapasite Modu:** Rapor Bölüm 6.6 üst sınırını (730 gün × tüm gruplar) üretir | **21.900.000 metrik** | ~30–35 dk / ~13 GB |
+| `python veri_uretici.py --mod hizli --sadece-legacy` | **Saklı Yordam (ETL) Test Modu:** Sadece `legacy_*` ve `HATALI_VERI_KONTROL` tablolarını doldurur; yeni 3NF tabloları `sp_*` testleri için **boş (0 satır)** bırakır | Legacy tablolarda ~1.080.000 metrik + 1.300 hatalı satır | ~1.5 dk / ~280 MB |
+| `python veri_uretici.py --temizle` | **Disk Alanı Temizleme Modu:** Tüm tablolardaki satırları siler (`TRUNCATE`), partition/indeks yapısını koruyarak diski boşaltır | 0 satır | ~1 sn / ~8 MB |
+
+---
+
+### 3. İstatistik Güncelleme, Doğrulama ve Sorgu Testleri
+
+Veri yüklendikten sonra Materialized View yenilenir, `ANALYZE` çalıştırılır ve kurulum doğrulanır:
+
+```powershell
+& $psql -U postgres -d vtys_proje -v ON_ERROR_STOP=1 -f 02_indexes\refresh_materialized_view.sql
+& $psql -U postgres -d vtys_proje -v ON_ERROR_STOP=1 -c "ANALYZE;"
+& $psql -U postgres -d vtys_proje -v ON_ERROR_STOP=1 -f 04_docs\verify_setup.sql
+```
+
+* Yeni 3NF şema analitik sorguları: `03_queries/analytics_queries.sql`
+* Eski (`legacy_*`) şema eşdeğer sorguları: `05_legacy_queries/legacy_analytics_queries.sql`
+* Ölçüm prosedürü: [`04_docs/BENCHMARK_GUIDE.md`](04_docs/BENCHMARK_GUIDE.md)
+
+---
+
+## 📊 Gerçek Benchmark Sonuçları (`--mod standart`, 11.15M Metrik Satırı)
+
+PostgreSQL 18 üzerinde `ANALYZE;` sonrası `EXPLAIN (ANALYZE, BUFFERS)` ile ölçülmüş ve `public.sorgu_olcumu` tablosuna kaydedilmiş gerçek performans kıyaslaması (detaylı sorgu planları: [`04_docs/BENCHMARK_RESULTS_STANDART.md`](04_docs/BENCHMARK_RESULTS_STANDART.md)):
+
+| Sorgu Adı | Eski Yapı (`ESKI`) | Yeni 3NF Şema (`YENI`) | Hızlanma | Satır (`ESKI = YENI`) |
+| :--- | :---: | :---: | :---: | :---: |
+| **`KPI_OZETI`** | 1.657,28 ms | **110,52 ms** | **14.99x** | 1 = 1 |
+| **`HAREKETLI_7_GUN`** | 551,73 ms | **461,38 ms** | **1.20x** | 45.000 = 45.000 |
+| **`DOD_WOW`** | 1.150,09 ms | **101,62 ms** | **11.32x** | 5.000 = 5.000 |
+| **`MARKA_TOP_5`** | 136,29 ms | **96,70 ms** | **1.41x** | 250 = 250 |
+| **`HIERARCHICAL_DRILLDOWN`** | 15.615,34 ms | **2.700,06 ms** | **5.78x** | 30.250 = 30.250 |
+| **TOPLAM (5 Sorgu)** | **19.110,73 ms** | **3.470,28 ms** | **5.51x** | **5/5 Birebir Eşit** |
 
 ---
 
@@ -61,8 +117,8 @@ Veri üretici çalıştığında `seed = 202610` ile aşağıdaki hataları bile
 
 ## 🖥️ Dashboard Arayüz Prototipi (`dashboard/`)
 
-Rapor Bölüm 8'deki 3 ekranın (Genel Bakış, Veri Aktarımı/ETL, Performans Kıyaslama) React + Vite prototipi.
-`main` dalına her push'ta GitHub Actions ile derlenip GitHub Pages'te yayınlanır (`.github/workflows/pages.yml`).
+Rapor Bölüm 8'deki 3 ekranın (Genel Bakış, Veri Aktarımı/ETL, Performans Kıyaslama) React + Vite prototipi.  
+`main` dalına her push'ta GitHub Actions ile derlenip GitHub Pages'te yayınlanır (`.github/workflows/pages.yml`).  
 Rapor için ekran görüntüleri: `ekran_goruntuleri/`. Ayrıntılar: [`dashboard/README.md`](dashboard/README.md)
 
 ```powershell

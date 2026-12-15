@@ -269,15 +269,15 @@ def ana_üretim(args):
         "1/10 Mevcut tablolar temizleniyor (TRUNCATE)"
     )
 
-    # 2. Kullanıcılar (4 ekip üyesi + kurumsal test kullanıcıları) ve Platformlar
+    # 2. Kullanıcılar (4 ekip üyesi + test kullanıcıları; gerçek kurum e-postası kullanılmaz)
     kullanicilar = [
-        (1, "kerem.ozerdem@adin.ai", "Kerem Rıza Özerdem", "google_sub_101", "Yönetici", "t"),
-        (2, "ismail.sarihan@adin.ai", "İsmail Arda Sarıhan", "google_sub_102", "Yönetici", "t"),
-        (3, "efe.yavas@adin.ai", "Efe Arda Yavaş", "google_sub_103", "Yönetici", "t"),
-        (4, "muntasir.adam@adin.ai", "Muntasir Adam Mohamed Adam", "google_sub_104", "Yönetici", "t"),
-        (5, "faruk@adin.ai", "Halil Faruk Deniz", "google_sub_105", "Yönetici", "t"),
-        (6, "uzman1@ajans.com", "Ayşe Yılmaz (Kampanya Uzmanı)", "google_sub_106", "Kullanıcı", "t"),
-        (7, "uzman2@ajans.com", "Mehmet Kaya (Medya Planlama)", "google_sub_107", "Kullanıcı", "t"),
+        (1, "kerem.ozerdem@example.test", "Kerem Rıza Özerdem", "google_sub_101", "Yönetici", "t"),
+        (2, "ismail.sarihan@example.test", "İsmail Arda Sarıhan", "google_sub_102", "Yönetici", "t"),
+        (3, "efe.yavas@example.test", "Efe Arda Yavaş", "google_sub_103", "Yönetici", "t"),
+        (4, "muntasir.adam@example.test", "Muntasir Adam Mohamed Adam", "google_sub_104", "Yönetici", "t"),
+        (5, "yonetici.demo@example.test", "Demo Yönetici (Firma Temsilcisi)", "google_sub_105", "Yönetici", "f"),
+        (6, "uzman1@example.test", "Ayşe Yılmaz (Kampanya Uzmanı)", "google_sub_106", "Kullanıcı", "t"),
+        (7, "uzman2@example.test", "Mehmet Kaya (Medya Planlama)", "google_sub_107", "Kullanıcı", "t"),
     ]
     copy_ile_yukle(
         psql, db, user,

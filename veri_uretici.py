@@ -327,7 +327,7 @@ def ana_üretim(args):
     # 5. 5.000 Kampanya (KAMPANYA + legacy_kampanya_bilgi)
     kampanyalar = []
     kampanya_kod_listesi = []
-    bas_tarih_baz = datetime.date(2024, 11, 1)
+    bas_tarih_baz = datetime.date.today() - datetime.timedelta(days=760)
 
     for k_id in range(1, kampanya_sayisi + 1):
         h = hesaplar[(k_id - 1) % hesap_sayisi]
@@ -343,7 +343,7 @@ def ana_üretim(args):
         butce = round(rng.uniform(1500.0, 25000.0), 2) if butce_turu_yeni == "GUNLUK" else round(rng.uniform(50000.0, 500000.0), 2)
         k_ad = f"{m_ad} {p_kisa} {hedef.title()} Kampanyası #{k_id}"
         bas_t = bas_tarih_baz + datetime.timedelta(days=(k_id % 30))
-        bit_t = "\\N" if durum_yeni == "Aktif" else (bas_t + datetime.timedelta(days=760)).isoformat()
+        bit_t = "\\N" if durum_yeni == "Aktif" else (datetime.date.today() + datetime.timedelta(days=30)).isoformat()
 
         kampanyalar.append((
             k_id, h_id, k_kod, plat_k_kod, k_ad, hedef, strateji,
@@ -409,6 +409,7 @@ def ana_üretim(args):
     # PostgreSQL'in yerleşik C motoru üzerinde deterministik setseed() ile saniyede ~500.000 satır hızında üretilir.
     pg_seed = ((args.seed % 100000) / 100000.0)
     sql_kampanya_metrik = f"""
+    SET app.skip_budget_trigger = 'on';
     SELECT setseed({pg_seed});
     INSERT INTO KAMPANYA_GUNLUK_METRIK (
         kampanya_id, veri_tarihi, gosterim, tiklama, erisim, maliyet, donusum, donusum_degeri, kaynak
@@ -665,7 +666,7 @@ def ana_üretim(args):
         psql_calistir(
             psql, db, user,
             "TRUNCATE TABLE SKOR_CEKIRDEK_KODU, KAMPANYA_GUNLUK_SKOR, REKLAM_GRUBU_GUNLUK_METRIK, "
-            "KAMPANYA_GUNLUK_METRIK, BILDIRIM_KUYRUGU, REKLAM, REKLAM_GRUBU, KAMPANYA, "
+            "KAMPANYA_GUNLUK_METRIK, BILDIRIM_KUYRUGU, DEGISIKLIK_GECMISI, REKLAM, REKLAM_GRUBU, KAMPANYA, "
             "REKLAM_HESABI, PLATFORM, MARKA RESTART IDENTITY CASCADE; "
             "REFRESH MATERIALIZED VIEW mv_marka_platform_aylik;",
             "Ek Adım (--sadece-legacy): Saklı yordam testi için yeni 3NF tablolar boşaltılıyor"

@@ -26,6 +26,11 @@
 │   ├── BENCHMARK_GUIDE.md                       # EXPLAIN (ANALYZE, BUFFERS) ölçüm prosedürü
 │   ├── BENCHMARK_RESULTS_STANDART.md            # 11.15M metrik satırında gerçek ölçüm sonuçları ve planlar
 │   └── WORK_SCOPE.md                            # Fiziksel tasarım ve sorgu kapsam özeti
+├── 06_etl_and_triggers/
+│   ├── 01_triggers.sql                          # 3 tetikleyici: yayın aralığı, bütçe aşımı, JSONB denetim logu (FR-063..068)
+│   ├── 02_etl_procedures.sql                    # 5 PL/pgSQL aktarım saklı yordamı + EXCEPTION hata izolasyonu (FR-052..059)
+│   ├── 03_maintenance_and_reconciliation.sql    # Otomatik partition, mutabakat, başarı oranı ve CSV içe aktarım (FR-060..062, FR-091)
+│   └── 04_test_and_verify_etl.sql               # ETL, %100 hata ayıklama ve 3 tetikleyici canlı doğrulama betiği
 ├── dashboard/                                   # React + Vite Dashboard arayüz prototipi (Rapor Bölüm 8)
 └── ekran_goruntuleri/                           # Rapor ve sunum için arayüz ekran görüntüleri
 ```
@@ -54,6 +59,11 @@ $psql = "C:\Program Files\PostgreSQL\18\bin\psql.exe"
 # 4. B-Tree, BRIN ve (opsiyonel) pg_trgm indekslerini kur
 & $psql -U postgres -d vtys_proje -v ON_ERROR_STOP=1 -f 02_indexes\indexes.sql
 & $psql -U postgres -d vtys_proje -v ON_ERROR_STOP=1 -f 02_indexes\optional_trigram_index.sql
+
+# 5. Tetikleyicileri, ETL saklı yordamlarını ve mutabakat/CSV yordamlarını kur
+& $psql -U postgres -d vtys_proje -v ON_ERROR_STOP=1 -f 06_etl_and_triggers\01_triggers.sql
+& $psql -U postgres -d vtys_proje -v ON_ERROR_STOP=1 -f 06_etl_and_triggers\02_etl_procedures.sql
+& $psql -U postgres -d vtys_proje -v ON_ERROR_STOP=1 -f 06_etl_and_triggers\03_maintenance_and_reconciliation.sql
 ```
 *(Not: PostgreSQL 16 kullanıyorsanız yol içindeki `18` yerine `16` yazınız.)*
 
@@ -86,6 +96,22 @@ Veri yüklendikten sonra Materialized View yenilenir, `ANALYZE` çalıştırıl�
 * Yeni 3NF şema analitik sorguları: `03_queries/analytics_queries.sql`
 * Eski (`legacy_*`) şema eşdeğer sorguları: `05_legacy_queries/legacy_analytics_queries.sql`
 * Ölçüm prosedürü: [`04_docs/BENCHMARK_GUIDE.md`](04_docs/BENCHMARK_GUIDE.md)
+
+### 4. ETL Saklı Yordamları, Hata İzolasyonu ve Tetikleyici Testi (`06_etl_and_triggers/`)
+
+`--sadece-legacy` ile doldurulmuş veritabanı üzerinden eski tablolardan yeni 3NF tablolara tam ETL aktarımı, harici CSV doğrulaması ve 3 tetikleyicinin testi:
+
+```powershell
+# 1. Eski tablolardan yeni 3NF şemaya tam aktarım (+ Materialized View yenileme)
+& $psql -U postgres -d vtys_proje -v ON_ERROR_STOP=1 -c "CALL public.sp_tum_verileri_aktar('2020-01-01', CURRENT_DATE);"
+
+# 2. Harici hatalı CSV dosyasının (FR-040 / FR-091) doğrulamalı aktarımı
+& $psql -U postgres -d vtys_proje -v ON_ERROR_STOP=1 -c "\copy public.staging_csv_kampanya_metrik(kampanya_kodu, veri_tarihi, gosterim, tiklama, erisim, maliyet, donusum, donusum_degeri, kaynak) FROM 'ornek_csv_yukleme_hatali.csv' WITH (FORMAT csv, HEADER true);"
+& $psql -U postgres -d vtys_proje -v ON_ERROR_STOP=1 -c "CALL public.sp_csv_metrik_aktar('ornek_csv_yukleme_hatali.csv', 2);"
+
+# 3. Mutabakat, %100 hata ayıklama başarısı ve 3 tetikleyici doğrulaması
+& $psql -U postgres -d vtys_proje -v ON_ERROR_STOP=1 -f 06_etl_and_triggers\04_test_and_verify_etl.sql
+```
 
 ---
 

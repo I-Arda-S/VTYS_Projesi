@@ -141,14 +141,23 @@ Veri üretici çalıştığında `seed = 202610` ile aşağıdaki hataları bile
 
 ---
 
-## 🖥️ Dashboard Arayüz Prototipi (`dashboard/`)
+## 🖥️ Dashboard Arayüzü ve Canlı PostgreSQL Bağlantısı (`dashboard/` + `backend/`)
 
-Rapor Bölüm 8'deki 3 ekranın (Genel Bakış, Veri Aktarımı/ETL, Performans Kıyaslama) React + Vite prototipi.  
-`main` dalına her push'ta GitHub Actions ile derlenip GitHub Pages'te yayınlanır (`.github/workflows/pages.yml`).  
-Rapor için ekran görüntüleri: `ekran_goruntuleri/`. Ayrıntılar: [`dashboard/README.md`](dashboard/README.md)
+Rapor Bölüm 8'deki 3 ekranın (Genel Bakış, Veri Aktarımı/ETL, Performans Kıyaslama) React + Vite uygulaması.  
+- **GitHub Pages (Statik Yayım):** `main` dalına her push'ta GitHub Actions ile derlenip yayınlanır (`.github/workflows/pages.yml`); yerel arka uç sunucusu olmadığında otomatik olarak tarayıcı içi örnek veriye (`mock.js`) düşer.
+- **Yerel Canlı Mod (`localhost` ↔ PostgreSQL):** `backend/server.py` çalıştırıldığında tüm ekranlar doğrudan yerel `vtys_proje` veritabanına (`v_kampanya_ozet`, `v_aktarim_raporu`, `AKTARIM_HATASI`, `SORGU_OLCUMU`, `sp_csv_metrik_aktar()`) bağlanır ve üst çubukta **`● PostgreSQL Canlı`** rozeti görünür.
 
+**1. Terminal (Arka Uç REST API — Port 5000):**
+```powershell
+pip install -r backend/requirements.txt
+python backend/server.py
+```
+
+**2. Terminal (React + Vite Arayüzü — Port 5173):**
 ```powershell
 cd dashboard
-npm install
-npm run dev   # http://localhost:5173
+npm.cmd install
+npm.cmd run dev   # http://127.0.0.1:5173
 ```
+
+Rapor için ekran görüntüleri: `ekran_goruntuleri/`. Ayrıntılar: [`dashboard/README.md`](dashboard/README.md)

@@ -1,6 +1,6 @@
-import { useMemo, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, CartesianGrid, Legend } from 'recharts'
-import { getAktarim, csvDogrula } from '../api'
+import { fetchAktarim, uploadCsv } from '../api'
 import { BUGUN, tarihEkle } from '../data/mock'
 import { sayi, yuzde } from '../format'
 
@@ -14,33 +14,67 @@ const TUR_ETIKET = {
 const SQLSTATE = { '23514': 'check_violation', '23503': 'foreign_key_violation', '23505': 'unique_violation', 'P0001': 'raise_exception' }
 
 // Ekran 2 — yalnızca Yönetici rolü (FR-083)
-export default function Aktarim() {
-  const veri = useMemo(() => getAktarim(), [])
+export default function Aktarim({ kullanici, meta }) {
+  const [veri, setVeri] = useState(null)
+  const [yenile, setYenile] = useState(0)
   const [secili, setSecili] = useState(null)
   const [hataFiltre, setHataFiltre] = useState('')
-  const [incelenen, setIncelenen] = useState(veri.hatalar[0]?.hata_id)
+  const [incelenen, setIncelenen] = useState(null)
   const [csv, setCsv] = useState(null)
+  const [yukluyor, setYukluyor] = useState(false)
   const dosyaRef = useRef()
+
+  useEffect(() => {
+    let iptal = false
+    fetchAktarim(secili).then((res) => {
+      if (!iptal) {
+        setVeri(res)
+        setIncelenen(res.hatalar[0]?.hata_id || null)
+      }
+    })
+    return () => { iptal = true }
+  }, [yenile, secili])
+
+  const dosyaYukle = async (dosya) => {
+    if (!dosya) return
+    if (!dosya.name.toLowerCase().endsWith('.csv')) return setCsv({ ad: dosya.name, hata: 'Yalnızca .csv uzantılı dosyalar kabul edilir.' })
+    setYukluyor(true)
+    const metin = await dosya.text()
+    const sonTarih = meta?.son_tarih || tarihEkle(BUGUN, 0)
+    const res = await uploadCsv({
+      dosyaAdi: dosya.name,
+      metin,
+      kullaniciId: kullanici?.kullanici_id,
+      enSonTarih: sonTarih,
+    })
+    setCsv({ ad: dosya.name, boyut: dosya.size, ...res })
+    setYukluyor(false)
+    if (!res.hata && res.kaynak_mod === 'postgresql') {
+      setYenile((n) => n + 1)
+    }
+  }
+
+  if (!veri) {
+    return <section className="kart bos">Aktarım verileri yükleniyor…</section>
+  }
 
   const top = veri.calistirmalar.reduce((a, c) => ({ okunan: a.okunan + c.okunan, yazilan: a.yazilan + c.yazilan, reddedilen: a.reddedilen + c.reddedilen }), { okunan: 0, yazilan: 0, reddedilen: 0 })
   const beklenen = veri.kontrol.reduce((a, k) => a + k.adet, 0)
   const sonCalisma = veri.calistirmalar[0]
   const hatalar = veri.hatalar.filter((h) => (!secili || h.calistirma_id === secili) && (!hataFiltre || h.hata_kodu === hataFiltre))
-  const inceleme = veri.hatalar.find((h) => h.hata_id === incelenen)
-
-  const dosyaYukle = async (dosya) => {
-    if (!dosya) return
-    if (!dosya.name.toLowerCase().endsWith('.csv')) return setCsv({ ad: dosya.name, hata: 'Yalnızca .csv uzantılı dosyalar kabul edilir.' })
-    const metin = await dosya.text()
-    setCsv({ ad: dosya.name, boyut: dosya.size, ...csvDogrula(metin, tarihEkle(BUGUN, 0)) })
-  }
+  const inceleme = veri.hatalar.find((h) => h.hata_id === incelenen) || hatalar[0]
+  const ayiklamaOrani = beklenen ? Math.min(100, (top.reddedilen / beklenen) * 100) : 100
 
   return (
     <div className="aktarim">
       <div className="sayfa-baslik">
         <div>
           <h2>Veri Aktarımı (ETL) ve Hata İzolasyonu</h2>
-          <p>Eski yapıdan (legacy_*) yeni 3NF şemaya yapılan aktarımların ve reddedilen kayıtların izlenmesi. Kaynak: <code>v_aktarim_raporu</code>, <code>AKTARIM_HATASI</code>, <code>HATALI_VERI_KONTROL</code></p>
+          <p>
+            Eski yapıdan (legacy_*) yeni 3NF şemaya yapılan aktarımların ve reddedilen kayıtların izlenmesi.
+            Kaynak: <code>v_aktarim_raporu</code>, <code>AKTARIM_HATASI</code>, <code>HATALI_VERI_KONTROL</code>
+            {veri.kaynak_mod === 'postgresql' ? ' (PostgreSQL canlı)' : ' (örnek veri)'}
+          </p>
         </div>
         <span className="rozet buyuk">Yönetici Paneli</span>
       </div>
@@ -48,8 +82,14 @@ export default function Aktarim() {
       <section className="kpi-satir dort">
         <div className="kart kpi">
           <span className="kpi-ad">Son Çalıştırma</span>
-          <b className="kpi-deger">#{sonCalisma.calistirma_id} <span className={`durum d-${sonCalisma.durum}`}>{sonCalisma.durum}</span></b>
-          <small>{sonCalisma.kaynak_tablo} · {sonCalisma.bitis}</small>
+          {sonCalisma ? (
+            <>
+              <b className="kpi-deger">#{sonCalisma.calistirma_id} <span className={`durum d-${sonCalisma.durum}`}>{sonCalisma.durum}</span></b>
+              <small>{sonCalisma.kaynak_tablo} · {sonCalisma.bitis}</small>
+            </>
+          ) : (
+            <b className="kpi-deger">—</b>
+          )}
         </div>
         <div className="kart kpi">
           <span className="kpi-ad">Okunan / Yazılan Satır</span>
@@ -63,7 +103,7 @@ export default function Aktarim() {
         </div>
         <div className="kart kpi">
           <span className="kpi-ad">Ayıklama Başarı Oranı</span>
-          <b className="kpi-deger yesil">{yuzde((top.reddedilen / beklenen) * 100, 1)}</b>
+          <b className="kpi-deger yesil">{yuzde(ayiklamaOrani, 1)}</b>
           <small>{sayi(top.reddedilen)} yakalanan / {sayi(beklenen)} enjekte edilen hata (hedef %100)</small>
         </div>
       </section>
@@ -100,9 +140,9 @@ export default function Aktarim() {
         </div>
 
         <div className="kart">
-          <div className="kart-baslik"><h3>Beklenen vs Yakalanan Hata</h3><small>HATALI_VERI_KONTROL (seed = 42)</small></div>
+          <div className="kart-baslik"><h3>Beklenen vs Yakalanan Hata</h3><small>HATALI_VERI_KONTROL (seed = {veri.seed ?? 42})</small></div>
           <ResponsiveContainer width="100%" height={250}>
-            <BarChart data={veri.kiyas.map((k) => ({ ...k, ad: TUR_ETIKET[k.tur] }))} layout="vertical" margin={{ left: 30, right: 16 }}>
+            <BarChart data={veri.kiyas.map((k) => ({ ...k, ad: TUR_ETIKET[k.tur] || k.tur }))} layout="vertical" margin={{ left: 30, right: 16 }}>
               <CartesianGrid stroke="#eef0f4" horizontal={false} />
               <XAxis type="number" tick={{ fontSize: 11 }} />
               <YAxis type="category" dataKey="ad" tick={{ fontSize: 11 }} width={110} />
@@ -132,11 +172,11 @@ export default function Aktarim() {
               <thead><tr><th>Hata #</th><th>Çalışt.</th><th className="sol">SQLSTATE</th><th className="sol">Tür</th><th className="sol">Mesaj</th></tr></thead>
               <tbody>
                 {hatalar.map((h) => (
-                  <tr key={h.hata_id} className={`satir ${incelenen === h.hata_id ? 'acik' : ''}`} onClick={() => setIncelenen(h.hata_id)}>
+                  <tr key={h.hata_id} className={`satir ${inceleme?.hata_id === h.hata_id ? 'acik' : ''}`} onClick={() => setIncelenen(h.hata_id)}>
                     <td>{h.hata_id}</td>
                     <td>#{h.calistirma_id}</td>
                     <td className="sol"><code className="kod">{h.hata_kodu}</code></td>
-                    <td className="sol">{TUR_ETIKET[h.hata_turu]}</td>
+                    <td className="sol">{TUR_ETIKET[h.hata_turu] || h.hata_turu}</td>
                     <td className="sol mesaj">{h.mesaj}</td>
                   </tr>
                 ))}
@@ -147,10 +187,10 @@ export default function Aktarim() {
 
         <div className="sag-yigin">
           <div className="kart">
-            <div className="kart-baslik"><h3>Ham Satır (JSONB)</h3><small>hata #{inceleme?.hata_id}</small></div>
+            <div className="kart-baslik"><h3>Ham Satır (JSONB)</h3><small>{inceleme ? `hata #${inceleme.hata_id}` : '—'}</small></div>
             {inceleme && (
               <>
-                <div className="hata-ozet"><code className="kod">{inceleme.hata_kodu}</code> {SQLSTATE[inceleme.hata_kodu]}</div>
+                <div className="hata-ozet"><code className="kod">{inceleme.hata_kodu}</code> {SQLSTATE[inceleme.hata_kodu] || ''}</div>
                 <pre className="json">{JSON.stringify(inceleme.kaynak_satir, null, 2)}</pre>
               </>
             )}
@@ -161,11 +201,11 @@ export default function Aktarim() {
             <div className="kart-baslik"><h3>CSV Metrik Dosyası Yükle</h3></div>
             <div
               className="dropzone"
-              onClick={() => dosyaRef.current.click()}
+              onClick={() => !yukluyor && dosyaRef.current.click()}
               onDragOver={(e) => e.preventDefault()}
-              onDrop={(e) => { e.preventDefault(); dosyaYukle(e.dataTransfer.files[0]) }}
+              onDrop={(e) => { e.preventDefault(); !yukluyor && dosyaYukle(e.dataTransfer.files[0]) }}
             >
-              <b>Dosyayı sürükleyin veya seçin</b>
+              <b>{yukluyor ? 'PostgreSQL sp_csv_metrik_aktar() çalışıyor…' : 'Dosyayı sürükleyin veya seçin'}</b>
               <small>kampanya_kodu, veri_tarihi, gosterim, tiklama, erisim, maliyet, donusum, donusum_degeri</small>
               <input ref={dosyaRef} type="file" accept=".csv" hidden onChange={(e) => dosyaYukle(e.target.files[0])} />
             </div>
@@ -180,9 +220,13 @@ export default function Aktarim() {
                       <span className="kirmizi"><b>{sayi(csv.red.length)}</b> reddedilen</span>
                     </div>
                     <ul className="csv-turler">
-                      {Object.entries(csv.turler).filter(([, n]) => n).map(([t, n]) => <li key={t}>{TUR_ETIKET[t]}: <b>{n}</b></li>)}
+                      {Object.entries(csv.turler).filter(([, n]) => n).map(([t, n]) => <li key={t}>{TUR_ETIKET[t] || t}: <b>{n}</b></li>)}
                     </ul>
-                    <small className="soluk">Geçerli satırlar ana tabloya UPSERT edilir; reddedilenler AKTARIM_HATASI tablosuna yazılır.</small>
+                    <small className="soluk">
+                      {csv.kaynak_mod === 'postgresql'
+                        ? `Canlı PostgreSQL sp_csv_metrik_aktar() tamamlandı (Çalıştırma #${csv.calistirma_id}). Tablolar güncellendi.`
+                        : 'Geçerli satırlar ana tabloya UPSERT edilir; reddedilenler AKTARIM_HATASI tablosuna yazılır.'}
+                    </small>
                   </>
                 )}
               </div>

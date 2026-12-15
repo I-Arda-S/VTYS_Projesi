@@ -1,19 +1,151 @@
 // ============================================================================
-// API KATMANI (prototip)
-// Her fonksiyon, ileride REST API'nin döndüreceği yanıtın şeklini taklit eder.
-// Gerçek sistemde bu fonksiyonlar fetch('/api/...') çağrısına dönüşecek ve
-// arka uç yalnızca raporlama görünümlerini sorgulayacaktır (FR-051):
-//   getOverview        -> v_kampanya_ozet       (GET /api/overview)
-//   getReklamGruplari  -> REKLAM_GRUBU_GUNLUK_METRIK (GET /api/kampanya/:id/gruplar)
-//   getAktarim         -> v_aktarim_raporu, AKTARIM_HATASI, HATALI_VERI_KONTROL
-//   getBenchmark       -> SORGU_OLCUMU          (GET /api/benchmark)
+// API KATMANI (Canlı PostgreSQL REST API + Otomatik Prototip/Mock Yedekleme)
+// Yerel Flask sunucusu (backend/server.py, port 5000) çalışıyorsa tüm veriler
+// doğrudan PostgreSQL (vtys_proje) raporlama görünümlerinden okunur (FR-051):
+//   fetchMeta          -> MARKA, PLATFORM, KULLANICI   (GET /api/meta)
+//   fetchOverview      -> v_kampanya_ozet              (GET /api/overview)
+//   fetchReklamGruplari-> REKLAM_GRUBU_GUNLUK_METRIK   (GET /api/kampanya/:id/gruplar)
+//   fetchAktarim       -> v_aktarim_raporu, AKTARIM_HATASI, HATALI_VERI_KONTROL
+//   uploadCsv          -> sp_csv_metrik_aktar()        (POST /api/csv-yukle)
+//   logExport          -> ICE_DISA_AKTARIM_LOG         (POST /api/export-log)
+//   fetchBenchmark     -> SORGU_OLCUMU                 (GET /api/benchmark)
+// Arka uç yoksa (ör. GitHub Pages statik yayında) otomatik olarak mock.js kullanılır.
 // ============================================================================
 import {
   markalar, hesaplar, kampanyalar, metrikler, TARIHLER, PLATFORMLAR, HEDEFLER,
   markaSkorProfili, SKOR_ALANLARI, reklamGruplari, aktarimRaporu, aktarimHatalari,
-  hataliVeriKontrol, sorguOlcumleri, tarihEkle,
+  hataliVeriKontrol, sorguOlcumleri, tarihEkle, kullanicilar, BUGUN,
 } from './data/mock'
 
+let apiAktif = null // null: denenmedi, true: PostgreSQL canlı, false: mock fallback
+
+async function apiJson(url, options = {}) {
+  const res = await fetch(url, options)
+  if (!res.ok) {
+    let detay = `HTTP ${res.status}`
+    try {
+      const body = await res.json()
+      if (body?.hata) detay = body.hata
+    } catch { /* yoksay */ }
+    const err = new Error(detay)
+    err.status = res.status
+    throw err
+  }
+  return res.json()
+}
+
+export async function fetchMeta() {
+  try {
+    const data = await apiJson('/api/meta')
+    apiAktif = true
+    return { canli: true, ...data }
+  } catch {
+    apiAktif = false
+    return {
+      canli: false,
+      markalar,
+      platformlar: PLATFORMLAR,
+      kullanicilar,
+      ilk_tarih: TARIHLER[0],
+      son_tarih: tarihEkle(BUGUN, -1),
+    }
+  }
+}
+
+export async function fetchOverview(params) {
+  if (apiAktif !== false) {
+    try {
+      const qs = new URLSearchParams({
+        markaId: params.markaId || '',
+        platformIds: (params.platformIds || [1, 2, 3]).join(','),
+        baslangic: params.baslangic,
+        bitis: params.bitis,
+        karsilastirma: params.karsilastirma || 'onceki',
+        arama: params.arama || '',
+        metrik: params.metrik || 'maliyet',
+      })
+      const data = await apiJson(`/api/overview?${qs.toString()}`)
+      apiAktif = true
+      return data
+    } catch {
+      apiAktif = false
+    }
+  }
+  return { ...getOverview(params), kaynak_mod: 'mock' }
+}
+
+export async function fetchReklamGruplari(kampanyaId, baslangic, bitis) {
+  if (apiAktif !== false) {
+    try {
+      const qs = new URLSearchParams({ baslangic, bitis })
+      return await apiJson(`/api/kampanya/${kampanyaId}/gruplar?${qs.toString()}`)
+    } catch {
+      apiAktif = false
+    }
+  }
+  return getReklamGruplari(kampanyaId, baslangic, bitis)
+}
+
+export async function fetchAktarim(calistirmaId = null) {
+  if (apiAktif !== false) {
+    try {
+      const qs = calistirmaId ? `?calistirmaId=${encodeURIComponent(calistirmaId)}` : ''
+      const data = await apiJson(`/api/aktarim${qs}`)
+      apiAktif = true
+      return { ...data, kaynak_mod: 'postgresql' }
+    } catch {
+      apiAktif = false
+    }
+  }
+  return { ...getAktarim(), seed: 42, kaynak_mod: 'mock' }
+}
+
+export async function uploadCsv({ dosyaAdi, metin, kullaniciId, enSonTarih }) {
+  if (apiAktif !== false) {
+    try {
+      const data = await apiJson('/api/csv-yukle', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ dosya_adi: dosyaAdi, metin, kullanici_id: kullaniciId || null }),
+      })
+      return { ...data, kaynak_mod: 'postgresql' }
+    } catch (err) {
+      if (err.status === 400) return { hata: err.message }
+      apiAktif = false
+    }
+  }
+  return { ...csvDogrula(metin, enSonTarih), kaynak_mod: 'mock' }
+}
+
+export async function logExport({ kullaniciId, format, filtre, dosyaAdi }) {
+  if (apiAktif !== true) return
+  try {
+    await apiJson('/api/export-log', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ kullanici_id: kullaniciId || null, format, filtre, dosya_adi: dosyaAdi }),
+    })
+  } catch { /* arka uç kapalıysa sessizce atla */ }
+}
+
+export async function fetchBenchmark(olcek) {
+  if (apiAktif !== false) {
+    try {
+      const data = await apiJson('/api/benchmark')
+      if (data?.olcumler?.length >= 10) {
+        apiAktif = true
+        return { olcumler: data.olcumler, canli: true, son_olcum_zamani: data.son_olcum_zamani || null }
+      }
+    } catch {
+      apiAktif = false
+    }
+  }
+  return { olcumler: getBenchmark(olcek), canli: false, son_olcum_zamani: null }
+}
+
+// ============================================================================
+// PROTOTİP / MOCK YEDEK FONKSİYONLARI (GitHub Pages veya çevrimdışı mod için)
+// ============================================================================
 const bolme = (a, b) => (b ? a / b : null) // FR-028: sıfıra bölünme korumalı
 
 function topla(satirlar) {
@@ -95,7 +227,7 @@ export function getOverview({ markaId, platformIds, baslangic, bitis, karsilasti
       }
     })
 
-  // Marka bazında skor karşılaştırması (FR-092): harcaması en yüksek 6 marka
+  // Marka bazında skor karşılaştırması (FR-092): harcaması en yüksek 5 marka
   const markaHarcama = new Map()
   for (const r of tablo) markaHarcama.set(r.marka_adi, (markaHarcama.get(r.marka_adi) || 0) + r.maliyet)
   const ustMarkalar = [...markaHarcama.entries()].sort((a, b) => b[1] - a[1]).slice(0, markaId ? 1 : 5).map(([ad]) => markalar.find((m) => m.ad === ad))
@@ -111,6 +243,7 @@ export function getOverview({ markaId, platformIds, baslangic, bitis, karsilasti
 export function getReklamGruplari(kampanya_id, baslangic, bitis) {
   const i0 = idx(baslangic), i1 = idx(bitis)
   const km = metrikler.get(kampanya_id)
+  if (!km) return []
   return reklamGruplari(kampanya_id).map((g) => {
     let tohum = g.tohum
     const gurultu = () => { tohum = (tohum * 16807) % 2147483647; return 0.8 + (tohum / 2147483647) * 0.4 }
@@ -141,8 +274,7 @@ export function getBenchmark(olcek) {
   return sorguOlcumleri(olcek)
 }
 
-// CSV içe aktarım doğrulama süzgeci (FR-040, FR-091) — arka uçta sp_* saklı
-// yordamının uygulayacağı kuralların tarayıcı tarafı önizlemesi.
+// CSV içe aktarım doğrulama süzgeci (FR-040, FR-091)
 const GECERLI_KOD = /^CMP_(\d{6})$/
 export function csvDogrula(metin, enSonTarih) {
   const satirlar = metin.trim().split(/\r?\n/)

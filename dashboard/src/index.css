@@ -36,6 +36,10 @@ small { color: var(--ikincil); }
 .sekmeler button.aktif { color: var(--mor); border-bottom-color: var(--mor); }
 .rozet { font-size: 10px; font-weight: 600; background: #fef3c7; color: #92400e; padding: 2px 6px; border-radius: 10px; }
 .rozet.buyuk { font-size: 12px; padding: 4px 10px; }
+.rozet.canli { background: #d1fae5; color: #065f46; }
+.durum-pil { display: inline-flex; align-items: center; gap: 5px; font-size: 11px; font-weight: 600; padding: 3px 9px; border-radius: 999px; }
+.durum-pil.canli { background: #d1fae5; color: #065f46; }
+.durum-pil.mock { background: #fef3c7; color: #92400e; }
 .kullanici { margin-left: auto; display: flex; align-items: center; gap: 10px; cursor: pointer; position: relative; padding: 6px 8px; border-radius: 8px; }
 .kullanici:hover { background: #f9fafb; }
 .kullanici div { display: flex; flex-direction: column; line-height: 1.25; }

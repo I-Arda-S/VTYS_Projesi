@@ -223,9 +223,9 @@ export const aktarimHatalari = Array.from({ length: 64 }, (_, i) => {
 // ---------------------------------------------------------------------------
 export const SORGULAR = [
   { kod: 'Q1', ad: 'KPI Özeti (Marka + Tarih Filtresi)', aciklama: 'Seçilen marka/platform/tarih için toplam gösterim, tıklama, harcama, dönüşüm ve ortalama CTR/CPC/CPA.', yeniYapi: 'v_kampanya_ozet + B-Tree (veri_tarihi) + partition pruning' },
-  { kod: 'Q2', ad: '7 Günlük Hareketli Ortalama', aciklama: 'Kampanya başına son 7 günlük hareketli harcama ve CTR (window function, FR-069).', yeniYapi: 'B-Tree (kampanya_id, veri_tarihi) + partition' },
-  { kod: 'Q3', ad: 'DoD / WoW Karşılaştırma', aciklama: 'Bugün vs dün vs geçen haftanın aynı günü (LAG, FR-070).', yeniYapi: 'BRIN (veri_tarihi) + partition pruning' },
-  { kod: 'Q4', ad: 'Marka Bazında İlk 5 Kampanya', aciklama: 'Her markada en yüksek harcamalı ilk 5 kampanya (RANK, FR-071).', yeniYapi: 'FK join (MARKA→HESAP→KAMPANYA) + B-Tree' },
+  { kod: 'Q2', ad: '7 Günlük Hareketli Ortalama', aciklama: 'Kampanya başına son 7 günlük hareketli harcama ve CTR (window function, FR-069).', yeniYapi: 'B-Tree (veri_tarihi) + partition pruning' },
+  { kod: 'Q3', ad: 'DoD / WoW Karşılaştırma', aciklama: 'Bugün vs dün vs geçen haftanın aynı günü (self-join, FR-070).', yeniYapi: 'B-Tree (veri_tarihi) + partition pruning' },
+  { kod: 'Q4', ad: 'Marka Bazında İlk 5 Kampanya', aciklama: 'Her markada en yüksek harcamalı ilk 5 kampanya (ROW_NUMBER, FR-071).', yeniYapi: 'FK join (MARKA→HESAP→KAMPANYA) + B-Tree' },
   { kod: 'Q5', ad: 'Hiyerarşik Drill-Down ve Mutabakat', aciklama: 'Marka→Hesap→Kampanya→Reklam Grubu toplamları ve grup/kampanya uyumsuzluğu (FR-072, FR-074).', yeniYapi: 'FK + kompozit PK indeksleri' },
 ]
 export const OLCEKLER = {

@@ -3,7 +3,7 @@ import Overview from './screens/Overview'
 import Aktarim from './screens/Aktarim'
 import Benchmark from './screens/Benchmark'
 import Giris from './screens/Giris'
-import { fetchMeta } from './api'
+import { cikisYap, fetchAuth, fetchMeta } from './api'
 import { kullanicilar as mockKullanicilar, markalar as mockMarkalar, PLATFORMLAR, TARIHLER, BUGUN, tarihEkle } from './data/mock'
 
 const SEKMELER = [
@@ -24,21 +24,51 @@ const VARSAYILAN_META = {
 
 export default function App() {
   const [meta, setMeta] = useState(VARSAYILAN_META)
+  const [auth, setAuth] = useState(null) // null: henüz sorulmadı
   const [kullanici, setKullanici] = useState(null)
   const [sekme, setSekme] = useState(() => new URLSearchParams(location.search).get('ekran') || 'overview')
   const [menu, setMenu] = useState(false)
 
   useEffect(() => {
     let iptal = false
-    fetchMeta().then((m) => {
-      if (!iptal) setMeta({ ...m, yuklendi: true })
+    fetchAuth().then((a) => {
+      if (iptal) return
+      setAuth(a)
+      setKullanici(a.kullanici)
     })
-    return () => { iptal = true }
+    const oturumBitti = () => setKullanici(null)
+    window.addEventListener('oturum-bitti', oturumBitti)
+    return () => { iptal = true; window.removeEventListener('oturum-bitti', oturumBitti) }
   }, [])
+
+  // Google girişi etkinken /api/meta oturum ister; girişten sonra yüklenir.
+  const girisId = kullanici?.kullanici_id
+  const metaYuklenebilir = auth && (!auth.aktif || girisId)
+  useEffect(() => {
+    if (!metaYuklenebilir) return
+    let iptal = false
+    fetchMeta()
+      .then((m) => { if (!iptal) setMeta({ ...m, yuklendi: true }) })
+      .catch(() => {}) // 401: 'oturum-bitti' giriş ekranına döndürür
+    return () => { iptal = true }
+  }, [metaYuklenebilir])
+
+  const cikis = async () => {
+    setMenu(false)
+    if (auth.aktif) {
+      try { await cikisYap() } catch { return alert('Çıkış yapılamadı, tekrar deneyin.') }
+      window.google?.accounts.id.disableAutoSelect()
+      setMeta(VARSAYILAN_META)
+    }
+    setKullanici(null)
+  }
+
+  if (!auth) return <div className="giris">Yükleniyor…</div>
 
   const kullaniciListesi = meta.kullanicilar?.length ? meta.kullanicilar : mockKullanicilar
 
-  if (!kullanici) return <Giris onGiris={setKullanici} kullanicilar={kullaniciListesi} canli={meta.canli} />
+  if (!kullanici) return <Giris onGiris={setKullanici} kullanicilar={kullaniciListesi} canli={meta.canli} auth={auth} />
+  if (auth.aktif && !meta.yuklendi) return <div className="giris">Yükleniyor…</div>
 
   const yonetici = kullanici.rol === 'Yönetici'
   const gorunen = SEKMELER.filter((s) => !s.yonetici || yonetici)
@@ -73,13 +103,13 @@ export default function App() {
           </div>
           {menu && (
             <div className="menu" onClick={(e) => e.stopPropagation()}>
-              <div className="menu-baslik">Rol değiştir ({meta.canli ? 'KULLANICI tablosu' : 'demo'})</div>
-              {kullaniciListesi.map((k) => (
+              <div className="menu-baslik">{auth.aktif ? kullanici.eposta : `Rol değiştir (${meta.canli ? 'KULLANICI tablosu' : 'demo'})`}</div>
+              {!auth.aktif && kullaniciListesi.map((k) => (
                 <button key={k.kullanici_id} onClick={() => { setKullanici(k); setMenu(false) }}>
                   {k.ad_soyad} — {k.rol}
                 </button>
               ))}
-              <button className="cikis" onClick={() => { setKullanici(null); setMenu(false) }}>Çıkış Yap</button>
+              <button className="cikis" onClick={cikis}>Çıkış Yap</button>
             </div>
           )}
         </div>

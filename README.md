@@ -160,4 +160,19 @@ npm.cmd install
 npm.cmd run dev   # http://127.0.0.1:5173
 ```
 
+### 🔐 Google ile Giriş (FR-001..007, FR-088)
+
+`GOOGLE_CLIENT_ID` tanımlı değilse uygulama **demo modunda** çalışır ve kimlik doğrulanmaz (GitHub Pages yayını da böyledir). Gerçek girişi açmak için:
+
+1. [Google Cloud Console → Credentials](https://console.cloud.google.com/apis/credentials) → **Create credentials → OAuth client ID → Web application**.
+2. **Authorized JavaScript origins** alanına `http://localhost` ve `http://localhost:5173` ekleyin. Redirect URI ve client secret gerekmez.
+3. `backend/.env.example` dosyasını `backend/.env` olarak kopyalayıp `GOOGLE_CLIENT_ID`, `YONETICI_EPOSTALAR`, `IZINLI_EPOSTALAR` ve `SECRET_KEY` değerlerini doldurun.
+4. Arka ucu yeniden başlatıp arayüzü `http://localhost:5173` adresinden açın (`127.0.0.1` değil; Google kayıtlı adresle birebir eşleşme ister).
+
+ID token'ı arka uç doğrular (`backend/auth.py`: imza, `aud`, `iss`, süre, izinli e-posta listesi). Yalnızca `IZINLI_EPOSTALAR` ve `YONETICI_EPOSTALAR` listelerindeki hesaplar girebilir; alan adına göre toplu izin yoktur. İlk kez giren kişi `KULLANICI` tablosuna **Kullanıcı** rolüyle eklenir; `YONETICI_EPOSTALAR` listesindekiler **Yönetici** olur. Veri Aktarımı, CSV yükleme ve Performans Kıyaslama uçları sunucuda da yalnızca Yönetici'ye açıktır. `veri_uretici.py` `KULLANICI` tablosunu sıfırlar; sonrasında yeniden giriş yapmak gerekir.
+
+Testler (şeması yüklü veritabanı gerekir): `python -m unittest discover backend`
+
+macOS'ta 5000 portu doluysa iki terminalde de `API_PORT=5050` tanımlayın.
+
 Rapor için ekran görüntüleri: `ekran_goruntuleri/`. Ayrıntılar: [`dashboard/README.md`](dashboard/README.md)

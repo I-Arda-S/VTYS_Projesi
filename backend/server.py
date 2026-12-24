@@ -20,8 +20,13 @@ import os
 from decimal import Decimal
 
 import psycopg2
+from dotenv import load_dotenv
 from psycopg2.extras import RealDictCursor
-from flask import Flask, jsonify, request
+from flask import Flask, g, jsonify, request
+
+# auth modülü ayarlarını import anında okur; .env önce yüklenmeli.
+load_dotenv(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".env"))
+import auth  # noqa: E402
 
 app = Flask(__name__)
 
@@ -32,6 +37,9 @@ DB_CFG = {
     "user": os.environ.get("PGUSER", "postgres"),
     "password": os.environ.get("PGPASSWORD", "123"),
 }
+
+# macOS'ta 5000 portunu AirPlay kullanabilir; API_PORT ile değiştirilebilir.
+PORT = int(os.environ.get("API_PORT", "5000"))
 
 HEDEFLER = ["SATIS", "WEB_TRAFIGI", "MARKA_BILINIRLIGI", "UYGULAMA_YUKLEME", "POTANSIYEL_MUSTERI"]
 SKOR_ALANLARI = [
@@ -55,6 +63,9 @@ BENCH_ESLEME = {
 
 def get_conn():
     return psycopg2.connect(**DB_CFG)
+
+
+auth.kur(app, get_conn)
 
 
 def num(v):
@@ -150,6 +161,8 @@ def api_meta():
             "FROM public.kullanici WHERE aktif = TRUE ORDER BY kullanici_id;"
         )
         kullanicilar = cur.fetchall()
+        if g.kullanici:  # giriş zorunluyken diğer hesaplar (e-postalar) paylaşılmaz
+            kullanicilar = [g.kullanici]
 
         cur.execute(
             """
@@ -603,7 +616,7 @@ def api_csv_yukle():
     payload = request.get_json(force=True)
     dosya_adi = payload.get("dosya_adi") or "yuklenen.csv"
     metin = payload.get("metin") or ""
-    kullanici_id = payload.get("kullanici_id")
+    kullanici_id = auth.islem_yapan(payload.get("kullanici_id"))
 
     reader = csv.DictReader(io.StringIO(metin.strip()))
     gerekli = {"kampanya_kodu", "veri_tarihi", "gosterim", "tiklama", "maliyet"}
@@ -680,7 +693,7 @@ def api_export_log():
             INSERT INTO public.ice_disa_aktarim_log (kullanici_id, yon, format, filtre, dosya_adi)
             VALUES (%s, 'DISA', %s, %s::jsonb, %s);
             """,
-            (p.get("kullanici_id"), (p.get("format") or "XLSX").upper(), json.dumps(p.get("filtre") or {}), p.get("dosya_adi")),
+            (auth.islem_yapan(p.get("kullanici_id")), (p.get("format") or "XLSX").upper(), json.dumps(p.get("filtre") or {}), p.get("dosya_adi")),
         )
         conn.commit()
     return jsonify({"ok": True})
@@ -724,7 +737,8 @@ def api_benchmark():
 if __name__ == "__main__":
     print("=" * 72)
     print("VTYS GRUP 10 - YEREL POSTGRESQL API SUNUCUSU BASLATILIYOR")
-    print("Adres     : http://127.0.0.1:5000")
+    print(f"Adres     : http://127.0.0.1:{PORT}")
     print(f"Veritabani: {DB_CFG['dbname']} ({DB_CFG['host']}:{DB_CFG['port']})")
+    print(f"Giris     : {'Google OAuth zorunlu (' + str(len(auth.IZINLILER)) + ' izinli e-posta)' if auth.aktif_mi() else 'DEMO MODU - kimlik dogrulama KAPALI (GOOGLE_CLIENT_ID tanimsiz)'}")
     print("=" * 72)
-    app.run(host="127.0.0.1", port=5000, debug=False)
+    app.run(host="127.0.0.1", port=PORT, debug=False)

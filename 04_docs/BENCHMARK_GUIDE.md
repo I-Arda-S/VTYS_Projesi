@@ -2,6 +2,16 @@
 
 The project requirement is to compare the five core analytical query types on both the legacy schema and the new 3NF schema. The analytics file contains the new-schema query versions. The five equivalent legacy queries are provided in `05_legacy_queries/legacy_analytics_queries.sql` and use the actual legacy tables `legacy_kampanya_bilgi`, `legacy_kampanya_gunluk`, and `legacy_reklam_grubu_gunluk`.
 
+## Automated run
+
+`benchmark_olc.py` performs the measurement below: one warm-up run, then 7 alternating runs per query and schema, reporting the median run.
+
+```bash
+pip install -r backend/requirements.txt
+python benchmark_olc.py            # measure and print only
+python benchmark_olc.py --kaydet   # also insert 10 rows into SORGU_OLCUMU
+```
+
 ## Procedure
 
 1. Load the same logical dataset into the legacy and new schema.

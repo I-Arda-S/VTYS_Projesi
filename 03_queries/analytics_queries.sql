@@ -133,7 +133,39 @@ SELECT *
 FROM ranked
 WHERE marka_sira <= 5
 ORDER BY marka_adi, marka_sira;
+-- Metrikler, ad sütunlarıyla birleştirilmeden önce reklam grubu bazında toplanır;
+-- böylece geniş satırların diske taşan sıralaması önlenir. İlk dal tüm markalar,
+-- ikinci dal tek marka filtresi içindir; p_marka_id'ye göre yalnızca biri satır üretir.
 WITH params AS (SELECT NULL::BIGINT AS p_marka_id),
+grup_toplam AS (
+    SELECT
+        reklam_grubu_id,
+        SUM(gosterim) AS gosterim,
+        SUM(tiklama) AS tiklama,
+        SUM(maliyet) AS maliyet,
+        SUM(donusum) AS donusum
+    FROM public.reklam_grubu_gunluk_metrik
+    WHERE veri_tarihi BETWEEN (CURRENT_DATE - 9)::date AND (CURRENT_DATE - 1)::date
+      AND (SELECT p_marka_id FROM params) IS NULL
+    GROUP BY reklam_grubu_id
+    UNION ALL
+    SELECT
+        reklam_grubu_id,
+        SUM(gosterim) AS gosterim,
+        SUM(tiklama) AS tiklama,
+        SUM(maliyet) AS maliyet,
+        SUM(donusum) AS donusum
+    FROM public.reklam_grubu_gunluk_metrik
+    WHERE veri_tarihi BETWEEN (CURRENT_DATE - 9)::date AND (CURRENT_DATE - 1)::date
+      AND reklam_grubu_id = ANY (ARRAY(
+          SELECT rg.reklam_grubu_id
+          FROM public.reklam_hesabi h
+          JOIN public.kampanya k ON k.hesap_id = h.hesap_id
+          JOIN public.reklam_grubu rg ON rg.kampanya_id = k.kampanya_id
+          WHERE h.marka_id = (SELECT p_marka_id FROM params)
+      ))
+    GROUP BY reklam_grubu_id
+),
 base AS (
     SELECT
         m.marka_id,
@@ -152,9 +184,7 @@ base AS (
     JOIN public.reklam_hesabi h ON h.marka_id = m.marka_id
     JOIN public.kampanya k ON k.hesap_id = h.hesap_id
     JOIN public.reklam_grubu rg ON rg.kampanya_id = k.kampanya_id
-    LEFT JOIN public.reklam_grubu_gunluk_metrik g
-      ON g.reklam_grubu_id = rg.reklam_grubu_id
-     AND g.veri_tarihi BETWEEN (CURRENT_DATE - 9)::date AND (CURRENT_DATE - 1)::date
+    LEFT JOIN grup_toplam g ON g.reklam_grubu_id = rg.reklam_grubu_id
     WHERE (SELECT p_marka_id FROM params) IS NULL
        OR m.marka_id = (SELECT p_marka_id FROM params)
 )
@@ -176,7 +206,7 @@ SELECT
     SUM(gosterim) AS toplam_gosterim,
     SUM(tiklama) AS toplam_tiklama,
     SUM(maliyet) AS toplam_maliyet,
-    SUM(donusum) AS toplam_donusum
+    SUM(donusum)::BIGINT AS toplam_donusum
 FROM base
 GROUP BY GROUPING SETS (
     (marka_id, marka_adi),

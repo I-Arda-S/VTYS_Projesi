@@ -12,6 +12,8 @@
 --     3) sp_reklam_grubu_metrik_aktar(p_baslangic, p_bitis)
 --     4) sp_kampanya_skor_aktar(p_baslangic, p_bitis)
 --     5) sp_tum_verileri_aktar(p_baslangic, p_bitis)
+--   Not: Süre ölçümünde clock_timestamp() kullanılır; CURRENT_TIMESTAMP işlem boyunca
+--   sabit kaldığından gecen_sure_sn her zaman 0 çıkardı.
 -- ==============================================================================
 
 -- ------------------------------------------------------------------------------
@@ -35,8 +37,8 @@ DECLARE
     v_durum_yeni    VARCHAR(20);
     v_butce_turu    VARCHAR(20);
 BEGIN
-    INSERT INTO public.aktarim_calistirma (kaynak_tablo, durum)
-    VALUES ('legacy_kampanya_bilgi', 'DEVAM_EDIYOR')
+    INSERT INTO public.aktarim_calistirma (kaynak_tablo, baslangic, durum)
+    VALUES ('legacy_kampanya_bilgi', clock_timestamp(), 'DEVAM_EDIYOR')
     RETURNING calistirma_id INTO v_calistirma_id;
 
     -- Toplu ilk aktarım sırasında denetim tablosunu binlerce INSERT ile şişirmemek için
@@ -209,7 +211,7 @@ BEGIN
     PERFORM set_config('app.skip_audit_trigger', 'off', true);
 
     UPDATE public.aktarim_calistirma
-       SET bitis      = CURRENT_TIMESTAMP,
+       SET bitis      = clock_timestamp(),
            okunan     = v_okunan,
            yazilan    = v_yazilan,
            reddedilen = v_reddedilen,
@@ -248,8 +250,8 @@ DECLARE
     r_satir         RECORD;
     v_kampanya_id   BIGINT;
 BEGIN
-    INSERT INTO public.aktarim_calistirma (kaynak_tablo, durum)
-    VALUES ('legacy_kampanya_gunluk', 'DEVAM_EDIYOR')
+    INSERT INTO public.aktarim_calistirma (kaynak_tablo, baslangic, durum)
+    VALUES ('legacy_kampanya_gunluk', clock_timestamp(), 'DEVAM_EDIYOR')
     RETURNING calistirma_id INTO v_calistirma_id;
 
     SELECT COUNT(*)
@@ -375,7 +377,7 @@ BEGIN
     END LOOP;
 
     UPDATE public.aktarim_calistirma
-       SET bitis      = CURRENT_TIMESTAMP,
+       SET bitis      = clock_timestamp(),
            okunan     = v_okunan,
            yazilan    = v_yazilan,
            reddedilen = v_reddedilen,
@@ -407,8 +409,8 @@ DECLARE
     v_rc            BIGINT := 0;
     r_satir         RECORD;
 BEGIN
-    INSERT INTO public.aktarim_calistirma (kaynak_tablo, durum)
-    VALUES ('legacy_reklam_grubu_gunluk', 'DEVAM_EDIYOR')
+    INSERT INTO public.aktarim_calistirma (kaynak_tablo, baslangic, durum)
+    VALUES ('legacy_reklam_grubu_gunluk', clock_timestamp(), 'DEVAM_EDIYOR')
     RETURNING calistirma_id INTO v_calistirma_id;
 
     SELECT COUNT(*)
@@ -526,7 +528,7 @@ BEGIN
     END LOOP;
 
     UPDATE public.aktarim_calistirma
-       SET bitis      = CURRENT_TIMESTAMP,
+       SET bitis      = clock_timestamp(),
            okunan     = v_okunan,
            yazilan    = v_yazilan,
            reddedilen = v_reddedilen,
@@ -564,8 +566,8 @@ DECLARE
     v_kod_sayisi    BIGINT := 0;
     r_satir         RECORD;
 BEGIN
-    INSERT INTO public.aktarim_calistirma (kaynak_tablo, durum)
-    VALUES ('legacy_skor_gunluk', 'DEVAM_EDIYOR')
+    INSERT INTO public.aktarim_calistirma (kaynak_tablo, baslangic, durum)
+    VALUES ('legacy_skor_gunluk', clock_timestamp(), 'DEVAM_EDIYOR')
     RETURNING calistirma_id INTO v_calistirma_id;
 
     SELECT COUNT(*)
@@ -691,7 +693,7 @@ BEGIN
     END LOOP;
 
     UPDATE public.aktarim_calistirma
-       SET bitis      = CURRENT_TIMESTAMP,
+       SET bitis      = clock_timestamp(),
            okunan     = v_okunan,
            yazilan    = v_yazilan,
            reddedilen = v_reddedilen,

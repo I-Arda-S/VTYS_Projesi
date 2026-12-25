@@ -285,6 +285,11 @@ def ana_üretim(args):
         (f"{u[0]}\t{u[1]}\t{u[2]}\t{u[3]}\t{u[4]}\t{u[5]}\n" for u in kullanicilar),
         "2/10 Kullanıcı ve Platform referans tabloları yükleniyor"
     )
+    # COPY sabit id yazdığı için sayaç ilerlemez; ilk Google girişinde eklenen kullanıcı çakışmasın.
+    psql_calistir(
+        psql, db, user,
+        "SELECT setval(pg_get_serial_sequence('kullanici', 'kullanici_id'), (SELECT MAX(kullanici_id) FROM KULLANICI));"
+    )
     copy_ile_yukle(
         psql, db, user,
         "PLATFORM (platform_id, ad)",

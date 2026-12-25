@@ -8,6 +8,7 @@
 //   fetchAktarim       -> v_aktarim_raporu, AKTARIM_HATASI, HATALI_VERI_KONTROL
 //   uploadCsv          -> sp_csv_metrik_aktar()        (POST /api/csv-yukle)
 //   logExport          -> ICE_DISA_AKTARIM_LOG         (POST /api/export-log)
+//   fetchAuth/googleGiris -> KULLANICI               (/api/auth/*)
 //   fetchBenchmark     -> SORGU_OLCUMU                 (GET /api/benchmark)
 // Arka uç yoksa (ör. GitHub Pages statik yayında) otomatik olarak mock.js kullanılır.
 // ============================================================================
@@ -19,6 +20,12 @@ import {
 
 let apiAktif = null // null: denenmedi, true: PostgreSQL canlı, false: mock fallback
 
+// 401/403 bir bağlantı sorunu değildir: örnek veriye düşmek yerine hatayı yukarı ilet.
+function mockaDus(err) {
+  if (err.status === 401 || err.status === 403) throw err
+  apiAktif = false
+}
+
 async function apiJson(url, options = {}) {
   const res = await fetch(url, options)
   if (!res.ok) {
@@ -29,18 +36,42 @@ async function apiJson(url, options = {}) {
     } catch { /* yoksay */ }
     const err = new Error(detay)
     err.status = res.status
+    if (res.status === 401) window.dispatchEvent(new Event('oturum-bitti'))
     throw err
   }
   return res.json()
 }
+
+// Google girişi yapılandırılmamışsa veya arka uç yoksa { aktif: false } döner (demo modu).
+export async function fetchAuth() {
+  try {
+    const ayar = await apiJson('/api/auth/config')
+    if (!ayar.aktif) return { aktif: false, kullanici: null }
+    const { kullanici } = await apiJson('/api/auth/ben')
+    return { ...ayar, kullanici }
+  } catch {
+    return { aktif: false, kullanici: null }
+  }
+}
+
+export async function googleGiris(credential) {
+  const { kullanici } = await apiJson('/api/auth/google', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ credential }),
+  })
+  return kullanici
+}
+
+export const cikisYap = () => apiJson('/api/auth/cikis', { method: 'POST' })
 
 export async function fetchMeta() {
   try {
     const data = await apiJson('/api/meta')
     apiAktif = true
     return { canli: true, ...data }
-  } catch {
-    apiAktif = false
+  } catch (err) {
+    mockaDus(err)
     return {
       canli: false,
       markalar,
@@ -67,8 +98,8 @@ export async function fetchOverview(params) {
       const data = await apiJson(`/api/overview?${qs.toString()}`)
       apiAktif = true
       return data
-    } catch {
-      apiAktif = false
+    } catch (err) {
+      mockaDus(err)
     }
   }
   return { ...getOverview(params), kaynak_mod: 'mock' }
@@ -79,8 +110,8 @@ export async function fetchReklamGruplari(kampanyaId, baslangic, bitis) {
     try {
       const qs = new URLSearchParams({ baslangic, bitis })
       return await apiJson(`/api/kampanya/${kampanyaId}/gruplar?${qs.toString()}`)
-    } catch {
-      apiAktif = false
+    } catch (err) {
+      mockaDus(err)
     }
   }
   return getReklamGruplari(kampanyaId, baslangic, bitis)
@@ -93,8 +124,8 @@ export async function fetchAktarim(calistirmaId = null) {
       const data = await apiJson(`/api/aktarim${qs}`)
       apiAktif = true
       return { ...data, kaynak_mod: 'postgresql' }
-    } catch {
-      apiAktif = false
+    } catch (err) {
+      mockaDus(err)
     }
   }
   return { ...getAktarim(), seed: 42, kaynak_mod: 'mock' }
@@ -111,7 +142,7 @@ export async function uploadCsv({ dosyaAdi, metin, kullaniciId, enSonTarih }) {
       return { ...data, kaynak_mod: 'postgresql' }
     } catch (err) {
       if (err.status === 400) return { hata: err.message }
-      apiAktif = false
+      mockaDus(err)
     }
   }
   return { ...csvDogrula(metin, enSonTarih), kaynak_mod: 'mock' }
@@ -136,8 +167,8 @@ export async function fetchBenchmark(olcek) {
         apiAktif = true
         return { olcumler: data.olcumler, canli: true, son_olcum_zamani: data.son_olcum_zamani || null }
       }
-    } catch {
-      apiAktif = false
+    } catch (err) {
+      mockaDus(err)
     }
   }
   return { olcumler: getBenchmark(olcek), canli: false, son_olcum_zamani: null }

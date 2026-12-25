@@ -9,7 +9,7 @@ export default defineConfig({
   build: { chunkSizeWarningLimit: 1500 },
   server: {
     proxy: {
-      '/api': 'http://127.0.0.1:5000',
+      '/api': `http://127.0.0.1:${process.env.API_PORT || 5000}`,
     },
   },
 })

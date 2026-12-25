@@ -221,8 +221,8 @@ DECLARE
     v_kampanya_id   BIGINT;
     v_gorulen_cnt   INT;
 BEGIN
-    INSERT INTO public.aktarim_calistirma (kaynak_tablo, durum)
-    VALUES (p_dosya_adi, 'DEVAM_EDIYOR')
+    INSERT INTO public.aktarim_calistirma (kaynak_tablo, baslangic, durum)
+    VALUES (p_dosya_adi, clock_timestamp(), 'DEVAM_EDIYOR')
     RETURNING calistirma_id INTO v_calistirma_id;
 
     -- Aynı CSV içinde daha önce görülen (kampanya_kodu, veri_tarihi) çiftlerini takip etmek için geçici tablo
@@ -301,7 +301,7 @@ BEGIN
     END LOOP;
 
     UPDATE public.aktarim_calistirma
-       SET bitis      = CURRENT_TIMESTAMP,
+       SET bitis      = clock_timestamp(),
            okunan     = v_okunan,
            yazilan    = v_yazilan,
            reddedilen = v_reddedilen,

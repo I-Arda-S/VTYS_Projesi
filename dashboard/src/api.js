@@ -174,6 +174,30 @@ export async function fetchBenchmark(olcek) {
   return { olcumler: getBenchmark(olcek), canli: false, son_olcum_zamani: null }
 }
 
+const MOCK_BILDIRIMLER = [
+  { bildirim_id: 1, kampanya_kodu: 'CMP_000001', kampanya_adi: 'Trendyol GOOGLE Satış Kampanyası #1', marka_adi: 'Trendyol', platform_adi: 'Google Ads', butce_turu: 'GUNLUK', veri_tarihi: '2026-12-06', butce: 12000, gerceklesen_maliyet: 15000, asim_yuzde: 25.0, gonderim_durumu: 'GONDERILDI', olusturma_zamani: '2026-12-06 10:12:04' },
+  { bildirim_id: 2, kampanya_kodu: 'CMP_000014', kampanya_adi: 'Hepsiburada META Dönüşüm Kampanyası #14', marka_adi: 'Hepsiburada', platform_adi: 'Meta Ads', butce_turu: 'GUNLUK', veri_tarihi: '2026-12-06', butce: 8500, gerceklesen_maliyet: 10625, asim_yuzde: 25.0, gonderim_durumu: 'BEKLIYOR', olusturma_zamani: '2026-12-06 11:05:19' },
+]
+
+export async function fetchBildirimler() {
+  if (apiAktif !== false) {
+    try {
+      return await apiJson('/api/bildirimler')
+    } catch (err) {
+      mockaDus(err)
+    }
+  }
+  return { kayitlar: MOCK_BILDIRIMLER, bekleyen_sayisi: 1, smtp_aktif: false, smtp_kullanici: null, alicilar: [], kaynak_mod: 'mock' }
+}
+
+export async function tetikleButceAsimi() {
+  return apiJson('/api/bildirimler/test-tetikle', { method: 'POST' })
+}
+
+export async function gonderBildirimler() {
+  return apiJson('/api/bildirimler/gonder', { method: 'POST' })
+}
+
 // ============================================================================
 // PROTOTİP / MOCK YEDEK FONKSİYONLARI (GitHub Pages veya çevrimdışı mod için)
 // ============================================================================

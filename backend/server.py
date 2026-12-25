@@ -24,9 +24,10 @@ from dotenv import load_dotenv
 from psycopg2.extras import RealDictCursor
 from flask import Flask, g, jsonify, request
 
-# auth modülü ayarlarını import anında okur; .env önce yüklenmeli.
+# auth ve bildirim modülleri ayarlarını import anında okur; .env önce yüklenmeli.
 load_dotenv(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".env"))
 import auth  # noqa: E402
+import bildirim  # noqa: E402
 
 app = Flask(__name__)
 
@@ -66,6 +67,7 @@ def get_conn():
 
 
 auth.kur(app, get_conn)
+bildirim.kur(app, get_conn)
 
 
 def num(v):
@@ -740,5 +742,6 @@ if __name__ == "__main__":
     print(f"Adres     : http://127.0.0.1:{PORT}")
     print(f"Veritabani: {DB_CFG['dbname']} ({DB_CFG['host']}:{DB_CFG['port']})")
     print(f"Giris     : {'Google OAuth zorunlu (' + str(len(auth.IZINLILER)) + ' izinli e-posta)' if auth.aktif_mi() else 'DEMO MODU - kimlik dogrulama KAPALI (GOOGLE_CLIENT_ID tanimsiz)'}")
+    print(f"SMTP Mail : {'AKTIF (' + bildirim.SMTP_USER + ')' if bildirim.smtp_hazir_mi() else 'KAPALI (SMTP_USER / SMTP_PASS tanimsiz)'}")
     print("=" * 72)
     app.run(host="127.0.0.1", port=PORT, debug=False)

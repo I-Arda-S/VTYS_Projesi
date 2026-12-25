@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, CartesianGrid, Legend } from 'recharts'
-import { fetchAktarim, uploadCsv } from '../api'
+import { fetchAktarim, uploadCsv, fetchBildirimler, tetikleButceAsimi, gonderBildirimler } from '../api'
 import { BUGUN, tarihEkle } from '../data/mock'
-import { sayi, yuzde } from '../format'
+import { sayi, yuzde, tl } from '../format'
 
 const TUR_ETIKET = {
   NEGATIF_DEGER: 'Negatif Değer',
@@ -22,6 +22,9 @@ export default function Aktarim({ kullanici, meta }) {
   const [incelenen, setIncelenen] = useState(null)
   const [csv, setCsv] = useState(null)
   const [yukluyor, setYukluyor] = useState(false)
+  const [bildirim, setBildirim] = useState(null)
+  const [bildirimIslem, setBildirimIslem] = useState(false)
+  const [bildirimMesaj, setBildirimMesaj] = useState(null)
   const dosyaRef = useRef()
 
   useEffect(() => {
@@ -34,6 +37,48 @@ export default function Aktarim({ kullanici, meta }) {
     })
     return () => { iptal = true }
   }, [yenile, secili])
+
+  useEffect(() => {
+    let iptal = false
+    fetchBildirimler().then((res) => {
+      if (!iptal) setBildirim(res)
+    })
+    return () => { iptal = true }
+  }, [yenile])
+
+  const butceAsimiTetikle = async () => {
+    setBildirimIslem(true)
+    setBildirimMesaj(null)
+    try {
+      const r = await tetikleButceAsimi()
+      setBildirimMesaj({ tip: 'yesil', metin: `trg_butce_asimi_bildirim tetiklendi: ${r.kampanya_kodu} (Bütçe ${tl(r.butce, 0)} → Harcama ${tl(r.gerceklesen_maliyet, 0)}). Kuyruğa eklendi (#${r.bildirim_id}).` })
+      setYenile((n) => n + 1)
+    } catch (e) {
+      setBildirimMesaj({ tip: 'kirmizi', metin: e.message || 'Tetikleyici çalıştırılamadı.' })
+    } finally {
+      setBildirimIslem(false)
+    }
+  }
+
+  const epostaGonder = async () => {
+    setBildirimIslem(true)
+    setBildirimMesaj(null)
+    try {
+      const r = await gonderBildirimler()
+      if (r.gonderilen > 0) {
+        setBildirimMesaj({ tip: 'yesil', metin: `${r.gonderilen} adet bütçe aşımı uyarı e-postası gönderildi → ${(r.alicilar || []).join(', ')}` })
+      } else if (r.hatali > 0) {
+        setBildirimMesaj({ tip: 'kirmizi', metin: `SMTP gönderim hatası: ${r.hata_detay || 'Ayarları kontrol edin.'}` })
+      } else {
+        setBildirimMesaj({ tip: 'soluk', metin: r.mesaj || 'Gönderilecek bekleyen bildirim yok.' })
+      }
+      setYenile((n) => n + 1)
+    } catch (e) {
+      setBildirimMesaj({ tip: 'kirmizi', metin: e.message || 'E-posta gönderilemedi.' })
+    } finally {
+      setBildirimIslem(false)
+    }
+  }
 
   const dosyaYukle = async (dosya) => {
     if (!dosya) return
@@ -234,6 +279,82 @@ export default function Aktarim({ kullanici, meta }) {
           </div>
         </div>
       </section>
+
+      {/* Bütçe Aşımı Bildirim Kuyruğu & SMTP E-Posta Entegrasyonu (FR-066, FR-086, FR-087) */}
+      {bildirim && (
+        <section className="kart" style={{ marginTop: 12 }}>
+          <div className="kart-baslik">
+            <div>
+              <h3>
+                Bütçe Aşımı Bildirim Kuyruğu <small>(<code>BILDIRIM_KUYRUGU</code> · {bildirim.bekleyen_sayisi} bekliyor)</small>
+              </h3>
+              <small>
+                {bildirim.kaynak_mod === 'postgresql'
+                  ? (bildirim.smtp_aktif
+                    ? `SMTP aktif (${bildirim.smtp_kullanici}) · Alıcılar: ${bildirim.alicilar?.length ? bildirim.alicilar.join(', ') : 'tanımsız'}`
+                    : 'SMTP yapılandırılmadı (backend/.env içine SMTP_USER ve SMTP_PASS ekleyin)')
+                  : 'Prototip önizleme modu · Gerçek gönderim yerel PostgreSQL + SMTP sunucusunda çalışır'}
+              </small>
+            </div>
+            <div className="butonlar">
+              <span className={`durum-pil ${bildirim.smtp_aktif ? 'canli' : 'mock'}`}>
+                {bildirim.smtp_aktif ? '● SMTP Hazır' : '● SMTP Kapalı'}
+              </span>
+              {bildirim.kaynak_mod === 'postgresql' && (
+                <>
+                  <button className="btn ikincil" disabled={bildirimIslem} onClick={butceAsimiTetikle}>
+                    ⚡ Bütçe Aşımı Tetikle (Trigger)
+                  </button>
+                  <button className="btn" disabled={bildirimIslem || !bildirim.bekleyen_sayisi} onClick={epostaGonder}>
+                    ✉ Bekleyenleri E-Posta Gönder ({bildirim.bekleyen_sayisi})
+                  </button>
+                </>
+              )}
+            </div>
+          </div>
+          {bildirimMesaj && (
+            <div className={bildirimMesaj.tip} style={{ marginBottom: 10, fontSize: 13, fontWeight: 500 }}>
+              {bildirimMesaj.metin}
+            </div>
+          )}
+          <div className="kaydir">
+            <table className="tablo">
+              <thead>
+                <tr>
+                  <th>#</th>
+                  <th className="sol">Kampanya / Marka</th>
+                  <th className="sol">Tarih</th>
+                  <th>Bütçe</th>
+                  <th>Gerçekleşen</th>
+                  <th>Aşım</th>
+                  <th className="sol">Durum</th>
+                  <th className="sol">Oluşturma</th>
+                </tr>
+              </thead>
+              <tbody>
+                {bildirim.kayitlar.map((b) => (
+                  <tr key={b.bildirim_id}>
+                    <td>{b.bildirim_id}</td>
+                    <td className="sol">
+                      <div className="kampanya-ad">{b.kampanya_adi}</div>
+                      <small>{b.kampanya_kodu} · {b.marka_adi} · {b.platform_adi}</small>
+                    </td>
+                    <td className="sol">{b.veri_tarihi}</td>
+                    <td>{tl(b.butce, 0)}</td>
+                    <td className="kirmizi"><b>{tl(b.gerceklesen_maliyet, 0)}</b></td>
+                    <td className="kirmizi">+%{b.asim_yuzde}</td>
+                    <td className="sol"><span className={`durum d-${b.gonderim_durumu}`}>{b.gonderim_durumu}</span></td>
+                    <td className="sol"><small>{b.olusturma_zamani}</small></td>
+                  </tr>
+                ))}
+                {!bildirim.kayitlar.length && (
+                  <tr><td colSpan={8} className="bos">Henüz bütçe aşımı bildirimi yok. "Bütçe Aşımı Tetikle" ile trg_butce_asimi_bildirim tetikleyicisini test edebilirsiniz.</td></tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      )}
     </div>
   )
 }

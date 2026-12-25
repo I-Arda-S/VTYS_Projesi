@@ -175,4 +175,18 @@ Testler (şeması yüklü veritabanı gerekir): `python -m unittest discover bac
 
 macOS'ta 5000 portu doluysa iki terminalde de `API_PORT=5050` tanımlayın.
 
+### 📧 Bütçe Aşımı E-Posta Bildirimi (SMTP — FR-066, FR-086, FR-087)
+
+`KAMPANYA_GUNLUK_METRIK` tablosuna bütçeyi aşan bir harcama işlendiğinde PostgreSQL `trg_butce_asimi_bildirim` tetikleyicisi `BILDIRIM_KUYRUGU` tablosuna `'BEKLIYOR'` durumunda uyarı kaydı açar. Gerçek e-posta gönderimini açmak için `backend/.env` dosyasına şu satırları ekleyin:
+
+```env
+SMTP_HOST=smtp.gmail.com
+SMTP_PORT=587
+SMTP_USER=gonderici_gmailiniz@gmail.com
+SMTP_PASS=16_haneli_gmail_uygulama_sifresi
+BILDIRIM_ALICILAR=alici_yonetici@gmail.com
+```
+
+Ardından Yönetici panelindeki (Ekran 2) **Bütçe Aşımı Bildirim Kuyruğu** kartından **Bütçe Aşımı Tetikle (Trigger)** ve **Bekleyenleri E-Posta Gönder (SMTP)** butonlarıyla canlı uyarı e-postası gönderilebilir.
+
 Rapor için ekran görüntüleri: `ekran_goruntuleri/`. Ayrıntılar: [`dashboard/README.md`](dashboard/README.md)

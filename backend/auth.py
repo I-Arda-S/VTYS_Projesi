@@ -31,7 +31,7 @@ YONETICILER = _eposta_listesi("YONETICI_EPOSTALAR")
 # Yalnızca listedekiler girebilir; yöneticileri ayrıca yazmak gerekmez. Boşsa kimse giremez.
 IZINLILER = _eposta_listesi("IZINLI_EPOSTALAR") | YONETICILER
 
-YONETICI_YOLLARI = ("/api/aktarim", "/api/csv-yukle", "/api/benchmark")
+YONETICI_YOLLARI = ("/api/aktarim", "/api/csv-yukle", "/api/benchmark", "/api/bildirimler")
 KULLANICI_ALANLARI = "kullanici_id, eposta, ad_soyad, rol, aktif"
 
 bp = Blueprint("auth", __name__, url_prefix="/api/auth")

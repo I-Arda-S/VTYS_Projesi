@@ -128,11 +128,11 @@ select:focus, input:focus { outline: 2px solid #c7d2fe; border-color: var(--mor)
 .plat.p2 { background: #eef3ff; color: #0866ff; }
 .plat.p3 { background: #f3f4f6; color: #111; }
 .durum { font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 10px; background: #f3f4f6; color: #374151; }
-.d-Akt, .d-BASARILI { background: #d1fae5; color: #065f46; }
-.d-Dur { background: #fef3c7; color: #92400e; }
+.d-Akt, .d-BASARILI, .d-GONDERILDI { background: #d1fae5; color: #065f46; }
+.d-Dur, .d-BEKLIYOR { background: #fef3c7; color: #92400e; }
 .d-Bit { background: #e5e7eb; color: #4b5563; }
 .d-Tas { background: #e0e7ff; color: #3730a3; }
-.d-HATALI { background: #fee2e2; color: #991b1b; }
+.d-HATALI, .d-HATA { background: #fee2e2; color: #991b1b; }
 .d-DEVAM_EDIYOR { background: #dbeafe; color: #1e40af; }
 .detay > td { background: #fbfbfe; padding: 0 0 0 28px; }
 .drill { padding: 12px 14px 14px 0; }

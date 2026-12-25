@@ -49,7 +49,7 @@ BENCH_ESLEME = {
     "HAREKETLI_7_GUN": "Q2 · 7 Günlük Hareketli Ortalama",
     "DOD_WOW": "Q3 · DoD / WoW Karşılaştırma",
     "MARKA_TOP_5": "Q4 · Marka Bazında İlk 5 Kampanya",
-    "HIERARCHICAL_DRILLDOWN": "Q5 · Hiyerarşik Drill-Down ve Mutabakat",
+    "HIERARCHICAL_DRILLDOWN": "Q5 · Hiyerarşik Drill-Down",
 }
 
 

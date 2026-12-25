@@ -38,6 +38,9 @@ export default function Benchmark() {
   const toplamYeni = satirlar.reduce((a, s) => a + s.YENI, 0)
   const enIyi = satirlar.reduce((a, s) => (s.hiz > a.hiz ? s : a))
   const sec = satirlar.find((s) => s.kod === secili) || satirlar[0]
+  // Logaritmik eksen, en kısa sürenin altındaki 10'un kuvvetinden başlar; sabit sınır kısa süreleri gizler
+  const enKisa = Math.min(...satirlar.flatMap((s) => [s.ESKI, s.YENI]))
+  const logAlt = 10 ** Math.floor(Math.log10(Math.max(enKisa, 0.01) * 0.9))
 
   return (
     <div className="benchmark">
@@ -84,7 +87,7 @@ export default function Benchmark() {
               onClick={(e) => e?.activeLabel && setSecili(e.activeLabel)}>
               <CartesianGrid stroke="#eef0f4" vertical={false} />
               <XAxis dataKey="kod" tick={{ fontSize: 12, fill: '#374151' }} tickLine={false} axisLine={false} />
-              <YAxis scale={log ? 'log' : 'auto'} domain={log ? [10, 'auto'] : [0, 'auto']} allowDataOverflow tickFormatter={ms} tick={{ fontSize: 11, fill: '#6b7280' }} tickLine={false} axisLine={false} width={70} />
+              <YAxis scale={log ? 'log' : 'auto'} domain={log ? [logAlt, 'auto'] : [0, 'auto']} allowDataOverflow tickFormatter={ms} tick={{ fontSize: 11, fill: '#6b7280' }} tickLine={false} axisLine={false} width={70} />
               <Tooltip formatter={(v) => ms(v)} labelFormatter={(k) => `${k} · ${SORGULAR.find((q) => q.kod === k)?.ad || ''}`} />
               <Legend wrapperStyle={{ fontSize: 12 }} />
               <Bar isAnimationActive={false} dataKey="ESKI" name="Eski Yapı (legacy_*)" fill="#f87171" radius={[3, 3, 0, 0]} cursor="pointer">

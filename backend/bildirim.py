@@ -15,6 +15,7 @@ import datetime
 import os
 import smtplib
 from email.message import EmailMessage
+from email.utils import formatdate
 
 from flask import Blueprint, jsonify
 from psycopg2.extras import RealDictCursor
@@ -199,24 +200,27 @@ def test_butce_asimi_tetikle():
     })
 
 
-def _mail_gonder(alicilar, konu, govde):
+def _mesaj_olustur(alicilar, konu, govde):
     msg = EmailMessage()
-    msg["From"] = f"ADIN.AI Bildirim Servisi <{SMTP_USER}>"
+    msg["From"] = SMTP_USER
     msg["To"] = ", ".join(alicilar)
     msg["Subject"] = konu
+    msg["Date"] = formatdate(localtime=True)
     msg.set_content(govde)
+    return msg
 
+
+def _smtp_baglan():
     if SMTP_PORT == 465:
-        with smtplib.SMTP_SSL(SMTP_HOST, SMTP_PORT, timeout=15) as srv:
-            srv.login(SMTP_USER, SMTP_PASS)
-            srv.send_message(msg)
-    else:
-        with smtplib.SMTP(SMTP_HOST, SMTP_PORT, timeout=15) as srv:
-            srv.ehlo()
-            srv.starttls()
-            srv.ehlo()
-            srv.login(SMTP_USER, SMTP_PASS)
-            srv.send_message(msg)
+        srv = smtplib.SMTP_SSL(SMTP_HOST, SMTP_PORT, timeout=15)
+        srv.login(SMTP_USER, SMTP_PASS)
+        return srv
+    srv = smtplib.SMTP(SMTP_HOST, SMTP_PORT, timeout=15)
+    srv.ehlo()
+    srv.starttls()
+    srv.ehlo()
+    srv.login(SMTP_USER, SMTP_PASS)
+    return srv
 
 
 @bp.post("/gonder")
@@ -266,41 +270,53 @@ def bekleyenleri_gonder():
             hatali = 0
             son_hata = None
 
-            for r in bekleyenler:
-                butce = float(r["butce"])
-                gercek = float(r["gerceklesen_maliyet"])
-                asim_tl = gercek - butce
-                asim_yuzde = ((gercek - butce) / butce) * 100.0 if butce else 0.0
-                konu = f"[ADIN.AI Bütçe Aşımı Uyarısı] {r['kampanya_adi']} ({r['marka_adi']})"
-                govde = (
-                    "ADIN.AI Kampanya Analitiği - Otomatik Bütçe Aşımı Bildirimi\n"
-                    "===========================================================\n\n"
-                    f"Bildirim No       : #{r['bildirim_id']}\n"
-                    f"Marka / Platform  : {r['marka_adi']} / {r['platform_adi']}\n"
-                    f"Kampanya          : {r['kampanya_adi']} ({r['kampanya_kodu']})\n"
-                    f"Veri Tarihi       : {r['veri_tarihi']}\n"
-                    f"Bütçe Türü        : {r['butce_turu']}\n"
-                    f"Tanımlı Bütçe     : {butce:,.2f} TL\n"
-                    f"Gerçekleşen Maliyet: {gercek:,.2f} TL\n"
-                    f"Aşım Tutarı       : +{asim_tl:,.2f} TL (+%{asim_yuzde:.1f})\n\n"
-                    f"Dashboard Bağlantısı: {DASHBOARD_URL}\n\n"
-                    "Bu bildirim PostgreSQL trg_butce_asimi_bildirim tetikleyicisi ve\n"
-                    "BILDIRIM_KUYRUGU tablosu üzerinden otomatik oluşturulmuştur (FR-066, FR-086).\n"
-                )
-                try:
-                    _mail_gonder(alicilar, konu, govde)
-                    cur.execute(
-                        "UPDATE public.bildirim_kuyrugu SET gonderim_durumu = 'GONDERILDI' WHERE bildirim_id = %s;",
-                        (r["bildirim_id"],),
+            try:
+                srv = _smtp_baglan()
+            except Exception as exc:
+                return jsonify({
+                    "ok": False,
+                    "gonderilen": 0,
+                    "hatali": len(bekleyenler),
+                    "alicilar": alicilar,
+                    "hata_detay": str(exc),
+                }), 502
+
+            with srv:
+                for r in bekleyenler:
+                    butce = float(r["butce"])
+                    gercek = float(r["gerceklesen_maliyet"])
+                    asim_tl = gercek - butce
+                    asim_yuzde = ((gercek - butce) / butce) * 100.0 if butce else 0.0
+                    konu = f"[ADIN.AI Bütçe Aşımı Uyarısı] {r['kampanya_adi']} ({r['marka_adi']})"
+                    govde = (
+                        "ADIN.AI Kampanya Analitiği - Otomatik Bütçe Aşımı Bildirimi\n"
+                        "===========================================================\n\n"
+                        f"Bildirim No       : #{r['bildirim_id']}\n"
+                        f"Marka / Platform  : {r['marka_adi']} / {r['platform_adi']}\n"
+                        f"Kampanya          : {r['kampanya_adi']} ({r['kampanya_kodu']})\n"
+                        f"Veri Tarihi       : {r['veri_tarihi']}\n"
+                        f"Bütçe Türü        : {r['butce_turu']}\n"
+                        f"Tanımlı Bütçe     : {butce:,.2f} TL\n"
+                        f"Gerçekleşen Maliyet: {gercek:,.2f} TL\n"
+                        f"Aşım Tutarı       : +{asim_tl:,.2f} TL (+%{asim_yuzde:.1f})\n\n"
+                        f"Dashboard Bağlantısı: {DASHBOARD_URL}\n\n"
+                        "Bu bildirim PostgreSQL trg_butce_asimi_bildirim tetikleyicisi ve\n"
+                        "BILDIRIM_KUYRUGU tablosu üzerinden otomatik oluşturulmuştur (FR-066, FR-086).\n"
                     )
-                    gonderilen += 1
-                except Exception as exc:
-                    son_hata = str(exc)
-                    cur.execute(
-                        "UPDATE public.bildirim_kuyrugu SET gonderim_durumu = 'HATA' WHERE bildirim_id = %s;",
-                        (r["bildirim_id"],),
-                    )
-                    hatali += 1
+                    try:
+                        srv.send_message(_mesaj_olustur(alicilar, konu, govde))
+                        cur.execute(
+                            "UPDATE public.bildirim_kuyrugu SET gonderim_durumu = 'GONDERILDI' WHERE bildirim_id = %s;",
+                            (r["bildirim_id"],),
+                        )
+                        gonderilen += 1
+                    except Exception as exc:
+                        son_hata = str(exc)
+                        cur.execute(
+                            "UPDATE public.bildirim_kuyrugu SET gonderim_durumu = 'HATA' WHERE bildirim_id = %s;",
+                            (r["bildirim_id"],),
+                        )
+                        hatali += 1
         conn.commit()
 
     return jsonify({
